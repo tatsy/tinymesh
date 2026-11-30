@@ -31,9 +31,13 @@ TEST_P(MeshRemeshTest, RemeshTriangular) {
     EXPECT_NO_FATAL_FAILURE(remeshTriangular(mesh));
 }
 
-TEST_P(MeshRemeshTest, SimplifyQEMOneHalf) {
-    EXPECT_NO_FATAL_FAILURE(mesh.fillHoles());
-    EXPECT_NO_FATAL_FAILURE(simplifyQEM(mesh, (int)mesh.numFaces() / 2));
+TEST_P(MeshRemeshTest, SimplifyQEMReducesFaceCount) {
+    mesh.fillHoles();
+    const auto before = mesh.numFaces();
+    simplifyQEM(mesh, static_cast<int>(before / 2));
+
+    EXPECT_LT(mesh.numFaces(), before);
+    EXPECT_TRUE(mesh.verify());
 }
 
 TEST_P(MeshRemeshTest, SimplifyQEMOneTenth) {

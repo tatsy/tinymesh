@@ -197,7 +197,6 @@ void simplifyQEM(Mesh &mesh, int numTarget, int maxTrials, bool verbose) {
         }
 
         // Remove halfedges
-        std::set<Halfedge *> removedHalfedges;
         while (!que.empty() && numRemoved < numTargetRemove) {
             QEMNode qn = que.top();
             que.pop();

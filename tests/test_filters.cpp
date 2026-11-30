@@ -31,7 +31,18 @@ public:
 };
 
 TEST_F(SimpleMeshFilterTest, SmoothLaplacian) {
-    EXPECT_NO_FATAL_FAILURE(smoothLaplacian(mesh));
+    const auto before = mesh.getVertices();
+
+    smoothLaplacian(mesh, 0.5, false, 1);
+
+    const auto after = mesh.getVertices();
+    ASSERT_EQ(after.size(), before.size());
+    for (std::size_t i = 1; i < before.size(); ++i) {
+        EXPECT_EQ(after[i], before[i]) << "Boundary vertex " << i;
+    }
+
+    const Vec3 expected(0.0, 0.0, 2.5);
+    EXPECT_NEAR(length(after[0] - expected), 0.0, 1e-7);
 }
 TEST_F(SimpleMeshFilterTest, SmoothTaubin) {
     EXPECT_NO_FATAL_FAILURE(smoothTaubin(mesh));

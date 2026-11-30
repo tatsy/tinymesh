@@ -94,6 +94,18 @@ void holeFillAdvancingFront(Mesh &mesh, Face *face) {
 }
 
 void holeFillContextCoherent(Mesh &mesh, int maxiters) {
+    bool hasHole = false;
+    for (int i = 0; i < (int)mesh.numFaces(); i++) {
+        if (mesh.face(i)->isHole()) {
+            hasHole = true;
+            break;
+        }
+    }
+
+    if (!hasHole) {
+        return;
+    }
+
     // 0. lock non-hole vertices
     for (size_t i = 0; i < mesh.numVertices(); i++) {
         mesh.vertex(i)->lock();
@@ -186,7 +198,8 @@ void holeFillContextCoherent(Mesh &mesh, int maxiters) {
         auto start = std::chrono::system_clock::now();
 
         const EigenSparseMatrix L = getMeshLaplacian(mesh, MeshLaplace::Cotangent);
-        const EigenMatrix hks_ = getHeatKernelSignatures(L, 300, 100);
+        const int K = std::min(300, static_cast<int>(L.rows()) - 1);
+        const EigenMatrix hks_ = getHeatKernelSignatures(L, K, 100);
         hksDims = (int)hks_.cols();
         for (size_t i = 0; i < mesh.numVertices(); i++) {
             Vertex *v = mesh.vertex(i);

@@ -51,7 +51,9 @@ cmake --build . --config Release --parallel 2
 
 ### Python module
 
-You can install the Python module using `Pip`.
+Currently, Python 3.10 to 3.13 are supported. Newer versions may work but are not tested.
+
+You can install the Python module using `Pip` (build from source).
 
 ```shell
 pip install git+https://github.com/tatsy/tinymesh.git

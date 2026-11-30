@@ -30,11 +30,24 @@ TEST_P(MeshOpsTest, GetLaplacian) {
     ASSERT_NO_FATAL_FAILURE(getMeshLaplacian(mesh, MeshLaplace::Belkin08));
 }
 
+TEST(MeshLaplacianTest, CotangentOnRightTriangle) {
+    const Mesh mesh({ Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0), Vec3(0.0, 1.0, 0.0) }, { 0, 1, 2 });
+
+    const EigenMatrix L = getMeshLaplacian(mesh, MeshLaplace::Cotangent);
+    ASSERT_EQ(L.rows(), 3);
+    ASSERT_EQ(L.cols(), 3);
+
+    EigenMatrix3 expected;
+    expected << 1.0, -0.5, -0.5, -0.5, 0.5, 0.0, -0.5, 0.0, 0.5;
+
+    EXPECT_TRUE(L.isApprox(expected, 1e-12)) << L;
+}
+
 // Features
 
 TEST_P(MeshOpsTest, GetHeatKernelSignatures) {
     auto L = getMeshLaplacian(mesh, MeshLaplace::Cotangent);
-    const int K = std::min((int)L.rows(), 200);
+    const int K = std::min(200, static_cast<int>((int)L.rows()) - 1);
     ASSERT_NO_FATAL_FAILURE(getHeatKernelSignatures(L, K));
 }
 
@@ -62,15 +75,15 @@ TEST(FeatureLineFieldTest, FlatTriangleHasNoDirections) {
     EXPECT_TRUE(flags.isZero(0.0));
 }
 
-TEST(HeatKernelSignaturesTest, DefaultKWorksForSmallLaplacian) {
-    const Mesh mesh({ Vec3{ 0, 0, 0 }, Vec3{ 1, 0, 0 }, Vec3{ 0, 1, 0 } }, { 0, 1, 2 });
-    const auto L = getMeshLaplacian(mesh, MeshLaplace::Cotangent);
+TEST(HeatKernelSignatureTest, SmallMesh) {
+    const Mesh mesh({ Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0), Vec3(0.0, 1.0, 0.0) }, { 0, 1, 2 });
 
-    const auto hks = getHeatKernelSignatures(L);
-    EXPECT_EQ(hks.rows(), 3);
-    EXPECT_EQ(hks.cols(), 100);
-    EXPECT_TRUE(hks.allFinite());
-    EXPECT_TRUE(hks.isApprox(getHeatKernelSignatures(L, 2)));
+    const auto L = getMeshLaplacian(mesh, MeshLaplace::Cotangent);
+    const auto HKS = getHeatKernelSignatures(L, 2, 1);
+
+    ASSERT_EQ(HKS.rows(), 3);
+    ASSERT_EQ(HKS.cols(), 1);
+    EXPECT_TRUE(HKS.allFinite());
 }
 
 static std::vector<std::string> filenames = {

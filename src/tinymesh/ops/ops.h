@@ -38,7 +38,9 @@ enum MeshLaplace : int {
 TINYMESH_API EigenSparseMatrix getMeshLaplacian(const Mesh &mesh, MeshLaplace type);
 
 /**
- * 
+ * Compute heat kernel signatures [Sun et al. 2009]
+ * @param L the symmetric mesh Laplacian
+ * @param K the number of eigenvalues/eigenvectors to compute (2 <= K < L.rows(), default: 300)
  */
 TINYMESH_API EigenMatrix getHeatKernelSignatures(const EigenSparseMatrix &L, int K = 300, int nTimes = 100);
 

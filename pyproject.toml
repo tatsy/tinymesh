@@ -63,3 +63,6 @@ python-version = "3.12"
 
 [tool.ty.terminal]
 error-on-warning = false
+
+[tool.pytest.ini_options]
+addopts = "-p no:dash"

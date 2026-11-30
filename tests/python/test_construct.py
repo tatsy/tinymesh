@@ -1,4 +1,4 @@
-import os
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -6,9 +6,7 @@ import pytest
 from tinymesh import Mesh
 
 
-CWD = os.getcwd()
-
-model_dir = 'data/models'
+MODEL_DIR = Path(__file__).resolve().parents[2] / 'data' / 'models'
 filenames = [
     'torus.obj',
     'fandisk.ply',
@@ -17,24 +15,21 @@ filenames = [
 
 
 @pytest.mark.parametrize('filename', filenames)
-def test_mesh_io(filename):
-    filename = os.path.join(CWD, model_dir, filename)
-    base, ext = os.path.splitext(filename)
-
-    try:
-        mesh = Mesh(filename)
-    except Exception:
-        pytest.fail('Failed to load mesh!')
-
+def test_mesh_io(filename, tmp_path):
+    mesh = Mesh(MODEL_DIR / filename)
     assert mesh.num_vertices() > 0
     assert mesh.num_faces() > 0
-    assert mesh.num_edges() > 0
-    assert mesh.num_halfedges() > 0
+    assert mesh.verify()
 
-    try:
-        mesh.save(base + '_test' + ext)
-    except Exception:
-        pytest.fail('Failed to save mesh!')
+    output = tmp_path / filename
+    mesh.save(filename=output)
+
+    restored = Mesh()
+    restored.load(filename=output)
+
+    assert restored.num_vertices() == mesh.num_vertices()
+    assert restored.num_faces() == mesh.num_faces()
+    assert restored.verify()
 
 
 @pytest.mark.parametrize('filename', ['not_exist.ply', 'invalid_ext.obj'])
