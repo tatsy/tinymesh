@@ -1,8 +1,31 @@
 # CHANGELOG
 
+## v0.2.6
+
+### New
+
+* Add `Mesh.from_arrays()` and `Mesh.to_arrays()` for NumPy mesh data, and accept path-like objects in Python mesh file APIs.
+* Add Debug and Release CMake configure presets for macOS and Linux.
+
+### Changed
+
+* Preserve boundary and locked vertices during implicit fairing and denoising.
+* Improve principal curvature estimation and ridge and valley direction interpolation, and support small meshes in heat kernel signature calculations.
+
+### Fixed
+
+* Preserve the existing mesh when loading fails, and preserve topology and lock state when cloning.
+* Correct hole-filling boundary flags and use minimum-area triangulation when the dihedral bound is at least π.
+* Reject halfedge collapses that would flip or degenerate surviving faces, and apply the QEM target position only after the collapse checks pass.
+
+### API compatibility
+
+* In C++, `Mesh::collapseHE()` now accepts an optional target position and returns `std::optional<Vertex *>`. `getCurvatureTensors()` takes a mutable frame vector, and `tinymesh::kPi` replaces `Pi`.
+* In Python, rename the `get_heat_kernel_signatures()` keyword argument from `mesh` to `L`.
+
 ## v0.2.5
 
-### Added
+### New
 
 * Add an opt-in C++ mesh construction benchmark and a Python runner with generated/file inputs, validation, memory reporting, and CSV/JSON output.
 * Ship Python type stubs and `py.typed`, and expose the packaged viewer through `tinymesh.visualization.Viewer`.
