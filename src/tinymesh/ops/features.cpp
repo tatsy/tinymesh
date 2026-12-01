@@ -1,5 +1,8 @@
 #include "ops.h"
 
+#include <queue>
+#include <algorithm>
+
 #include <Eigen/Eigenvalues>
 #include <Eigen/Cholesky>
 #include <Eigen/SparseCholesky>
@@ -40,31 +43,24 @@ void getPrincipalCurvaturesFromTensors(std::vector<double> &ks_max, std::vector<
     ts_max.resize(Nv);
     ts_min.resize(Nv);
 
-    for (size_t i = 0; i < Nv; i++) {
+    for (int i = 0; i < Nv; i++) {
         const EigenMatrix2 M = tensors[i];
         const LocalFrame F = frames[i];
         const Vec3 up = std::get<0>(F);
         const Vec3 vp = std::get<1>(F);
         const Vec3 np = std::get<2>(F);
 
-        double c = 1.0, s = 0.0, tt = 0.0;
-        if (M(0, 1) != 0.0) {
-            const double h = 0.5 * (M(1, 1) - M(0, 0)) / M(0, 1);
-            tt = (h < 0.0) ? 1.0 / (h - std::sqrt(1.0 + h * h)) : 1.0 / (h + std::sqrt(1.0 + h * h));
-            c = 1.0 / std::sqrt(1.0 + tt * tt);
-            s = tt * c;
+        Eigen::SelfAdjointEigenSolver<EigenMatrix2> solver(M);
+        if (solver.info() != Eigen::Success) {
+            Error("Curvature eigendecomposition failed!");
         }
 
-        double k_min = M(0, 0) - tt * M(0, 1);
-        double k_max = M(1, 1) + tt * M(0, 1);
-        Vec3 t_min, t_max;
-        if (k_max > k_min) {
-            t_max = c * up - s * vp;
-        } else {
-            std::swap(k_min, k_max);
-            t_max = s * up + c * vp;
-        }
-        t_min = normalize(cross(np, t_max));
+        const double k_min = solver.eigenvalues()(0);
+        const double k_max = solver.eigenvalues()(1);
+        const EigenVector2 direction = solver.eigenvectors().col(1);
+
+        Vec3 t_max = normalize(direction(0) * up + direction(1) * vp);
+        Vec3 t_min = normalize(cross(np, t_max));
 
         // Ignore umbilical points
         if (std::abs(k_min - k_max) < 1.0e-6) {
@@ -83,7 +79,7 @@ void smoothingTensors(std::vector<EigenMatrix2> &tensors, std::vector<LocalFrame
     const int Nv = (int)tensors.size();
     const double avgLen = mesh.getMeanEdgeLength();
     std::vector<EigenMatrix2> smoothTensors(Nv);
-    for (size_t i = 0; i < Nv; i++) {
+    for (int i = 0; i < Nv; i++) {
         const Vertex *vertex = mesh.vertex(i);
         const LocalFrame &F = frames[i];
         const Vec3 &u = std::get<0>(F);
@@ -128,17 +124,13 @@ void smoothingTensors(std::vector<EigenMatrix2> &tensors, std::vector<LocalFrame
 }  // anonymous namespace
 
 EigenMatrix getHeatKernelSignatures(const EigenSparseMatrix &L, int K, int nTimes) {
-    Assertion(K < L.rows(), "Eigenvalues less than matrix size can only be requested!");
-    const int ncv = std::min(K * 8, (int)L.rows());
+    const Eigen::Index N = L.rows();
+    Assertion(N == L.cols() && N >= 3, "HKS requires a square Laplacian of size at least 3.");
+    Assertion(K >= 2, "At least two eigenpairs must be requested.");
+    Assertion(nTimes >= 1, "Number of time steps must be at least 1!");
 
-    // Spectra::SparseSymMatProd<FloatType> op(L);
-    // Spectra::SymEigsSolver<Spectra::SparseSymMatProd<FloatType>> eigs(op, K, ncv);
-    // eigs.init();
-
-    // eigs.compute(Spectra::SortRule::SmallestMagn, 200, 1.0e-4, Spectra::SortRule::SmallestMagn);
-    // if (eigs.info() != Spectra::CompInfo::Successful) {
-    //     Error("Eigen decomposition failed!");
-    // }
+    K = static_cast<int>(std::min<Eigen::Index>(K, N - 1));
+    const Eigen::Index ncv = std::min<Eigen::Index>(8LL * K, N);
 
     Spectra::SparseSymShiftSolve<FloatType> op(L);
     Spectra::SymEigsShiftSolver<Spectra::SparseSymShiftSolve<FloatType>> eigs(op, K, ncv, -1.0e-8);
@@ -156,13 +148,13 @@ EigenMatrix getHeatKernelSignatures(const EigenSparseMatrix &L, int K, int nTime
 
     const double log_t_min = std::log(t_min);
     const double log_t_max = std::log(t_max);
-    const double inc = (log_t_max - log_t_min) / (nTimes - 1);
+
+    const double inc = nTimes > 1 ? (log_t_max - log_t_min) / (nTimes - 1) : 0.0;
     EigenVector times(nTimes);
     for (int i = 0; i < nTimes; i++) {
         times(i) = std::exp(log_t_min + i * inc);
     }
 
-    const int N = L.rows();
     EigenMatrix HKS(N, nTimes);
     HKS.setZero();
     for (int i = 0; i < K; i++) {
@@ -175,25 +167,9 @@ EigenMatrix getHeatKernelSignatures(const EigenSparseMatrix &L, int K, int nTime
 }
 
 void getCurvatureTensors(const Mesh &mesh, std::vector<EigenMatrix2> &tensors, std::vector<LocalFrame> &frames) {
-    // Smoothing vertex normals
     std::vector<Vec3> normals(mesh.numVertices());
     for (size_t i = 0; i < mesh.numVertices(); i++) {
         normals[i] = mesh.vertex(i)->normal();
-    }
-
-    const double avgLen = mesh.getMeanEdgeLength();
-    std::vector<Vec3> smoothNorms(mesh.numVertices());
-    for (size_t i = 0; i < mesh.numVertices(); i++) {
-        Vertex *vertex = mesh.vertex(i);
-        Vec3 norm = normals[i];
-        double sumWgt = 1.0;
-        for (auto it = vertex->v_begin(); it != vertex->v_end(); ++it) {
-            const double dist = length(vertex->pos() - it->pos()) / avgLen;
-            const double weight = std::exp(-0.5 * dist * dist);
-            norm += normals[it->index()] * weight;
-            sumWgt += weight;
-        }
-        smoothNorms[i] = normalize(norm / sumWgt);
     }
 
     // Compute per-triangle tensors
@@ -202,6 +178,10 @@ void getCurvatureTensors(const Mesh &mesh, std::vector<EigenMatrix2> &tensors, s
     std::vector<LocalFrame> faceFrames(Nf);
     for (int i = 0; i < Nf; i++) {
         Face *f = mesh.face(i);
+        if (f->isHole()) {
+            continue;
+        }
+
         std::vector<Vertex *> vertices;
         for (auto it = f->v_begin(); it != f->v_end(); ++it) {
             vertices.push_back(it.ptr());
@@ -217,9 +197,9 @@ void getCurvatureTensors(const Mesh &mesh, std::vector<EigenMatrix2> &tensors, s
             v2->pos(),
         };
         std::array<Vec3, 3> ns = {
-            v0->normal(),
-            v1->normal(),
-            v2->normal(),
+            normals[v0->index()],
+            normals[v1->index()],
+            normals[v2->index()],
         };
         std::array<Vec3, 3> es = {
             ps[2] - ps[1],
@@ -264,17 +244,22 @@ void getCurvatureTensors(const Mesh &mesh, std::vector<EigenMatrix2> &tensors, s
     frames.resize(mesh.numVertices());
     for (int i = 0; i < mesh.numVertices(); i++) {
         Vertex *vertex = mesh.vertex(i);
-        const Vec3 np = vertex->normal();
-        Vec3 up, vp;
-        for (auto it = vertex->v_begin(); it != vertex->v_end(); ++it) {
-            up = normalize(it->pos() - vertex->pos());
-            break;
+        const Vec3 np = normals[i];
+        Vec3 up;
+        if (std::abs(np.x()) > std::abs(np.z())) {
+            up = normalize(Vec3(-np.y(), np.x(), 0.0));
+        } else {
+            up = normalize(Vec3(0.0, -np.z(), np.y()));
         }
-        vp = normalize(cross(np, up));
+        const Vec3 vp = normalize(cross(np, up));
 
         EigenMatrix2 M = EigenMatrix2::Zero();
         double sumWgt = 0.0;
         for (auto it = vertex->f_begin(); it != vertex->f_end(); ++it) {
+            if (it->isHole()) {
+                continue;
+            }
+
             const LocalFrame &F = faceFrames[it->index()];
             const Vec3 &uf = std::get<0>(F);
             const Vec3 &vf = std::get<1>(F);
@@ -360,6 +345,10 @@ getPrincipalCurvaturesWithDerivatives(const Mesh &mesh, bool smoothTensors) {
     std::vector<LocalFrame> faceFrames(Nf);
     for (int i = 0; i < Nf; i++) {
         Face *f = mesh.face(i);
+        if (f->isHole()) {
+            continue;
+        }
+
         std::vector<Vertex *> vertices;
         for (auto it = f->v_begin(); it != f->v_end(); ++it) {
             vertices.push_back(it.ptr());
@@ -387,19 +376,18 @@ getPrincipalCurvaturesWithDerivatives(const Mesh &mesh, bool smoothTensors) {
 
         std::array<EigenVector3, 3> Mfs;
         for (int k = 0; k < 3; k++) {
-            const Vec3 &up = ts_max[ids[k]];
-            const Vec3 &vp = ts_min[ids[k]];
-            const Vec3 &np = std::get<2>(frames[ids[k]]);
+            const int id = ids[k];
+            const auto &[up, vp, np] = frames[id];
             const EigenMatrix3 rot = rotationFromTwoVectors(nf, np);
 
-            EigenVector2 new_uf, new_vf;
             const Vec3 rot_uf = rot * uf;
             const Vec3 rot_vf = rot * vf;
+
+            EigenVector2 new_uf, new_vf;
             new_uf << dot(rot_uf, up), dot(rot_uf, vp);
             new_vf << dot(rot_vf, up), dot(rot_vf, vp);
 
-            EigenMatrix2 M;
-            M << ks_max[ids[k]], 0.0, 0.0, ks_min[ids[k]];
+            const EigenMatrix2 &M = tensors[id];
             Mfs[k] << secondForm(M, new_uf, new_uf),  //
                 secondForm(M, new_uf, new_vf),        //
                 secondForm(M, new_vf, new_vf);
@@ -445,6 +433,10 @@ getPrincipalCurvaturesWithDerivatives(const Mesh &mesh, bool smoothTensors) {
         EigenVector4 M = EigenVector4::Zero();
         double sumWgt = 0.0;
         for (auto it = vertex->f_begin(); it != vertex->f_end(); ++it) {
+            if (it->isHole()) {
+                continue;
+            }
+
             const LocalFrame &F = faceFrames[it->index()];
             const Vec3 &uf = std::get<0>(F);
             const Vec3 &vf = std::get<1>(F);
@@ -504,62 +496,55 @@ EigenMatrix getFeatureLineField(const Mesh &mesh, bool smoothTensors) {
 
 std::tuple<EigenMatrix, EigenVector> getFeatureLineFieldWithFlags(const Mesh &mesh, bool smoothTensors) {
     const auto cuv = getPrincipalCurvaturesWithDerivatives(mesh, smoothTensors);
-    const EigenVector kv_max = std::get<0>(cuv);
-    const EigenVector kv_min = std::get<1>(cuv);
-    const EigenVector ev_max = std::get<2>(cuv);
-    const EigenVector ev_min = std::get<3>(cuv);
-    const EigenMatrix tv_max = std::get<4>(cuv);
-    const EigenMatrix tv_min = std::get<5>(cuv);
+    const auto [kv_max, kv_min, ev_max, ev_min, tv_max, tv_min] = cuv;
 
     const int NONE = 0;
     const int VALLEY = 1;
     const int RIDGE = -1;
 
-    auto checkRV = [&](const Vertex *v1, const Vertex *v2) -> int {
+    auto checkRidgeValley = [&](const Vertex *v1, const Vertex *v2) -> int {
         const int i1 = v1->index();
         const int i2 = v2->index();
-        const Vec3 p1 = v1->pos();
-        const Vec3 p2 = v2->pos();
-
-        const auto t1 = tv_max.row(i1);
-        Vec3 t1_max(t1(0), t1(1), t1(2));
-        const auto t2 = tv_max.row(i2);
-        Vec3 t2_max(t2(0), t2(1), t2(2));
-
         const double k1_max = kv_max(i1);
         const double k1_min = kv_min(i1);
         const double k2_max = kv_max(i2);
         const double k2_min = kv_min(i2);
 
-        double e1_max = ev_max(i1);
-        double e2_max = ev_max(i2);
-        if (dot(t1_max, t2_max) < 0.0) {
-            t2_max = -1.0 * t2_max;
-            e2_max = -1.0 * e2_max;
-        }
-
-        // Ignore umbilical points
         if (std::abs(k1_max - k1_min) < 1.0e-2 || std::abs(k2_max - k2_min) < 1.0e-2) {
             return NONE;
         }
 
-        if (e1_max * e2_max >= 0.0) {
+        const bool isRidge = k1_max > std::abs(k1_min) && k2_max > std::abs(k2_min);
+        const bool isValley = k1_min < -std::abs(k1_max) && k2_min < -std::abs(k2_max);
+
+        if (!isRidge && !isValley) {
             return NONE;
         }
 
-        const double c1 = e1_max * dot(p2 - p1, t1_max);
-        const double c2 = e2_max * dot(p1 - p2, t2_max);
+        const EigenMatrix &directions = isRidge ? tv_max : tv_min;
+        const EigenVector &derivatives = isRidge ? ev_max : ev_min;
+        const Vec3 t1(directions(i1, 0), directions(i1, 1), directions(i1, 2));
+        Vec3 t2(directions(i2, 0), directions(i2, 1), directions(i2, 2));
+        const double e1 = derivatives(i1);
+        double e2 = derivatives(i2);
 
-        if (k1_max > std::abs(k1_min) && k2_max > std::abs(k2_min)) {
-            if (c1 > 0.0 && c2 > 0.0) {
-                return RIDGE;
-            }
+        if (dot(t1, t2) < 0.0) {
+            t2 = -t2;
+            e2 = -e2;
         }
 
-        if (k1_max < std::abs(k1_min) && k2_max < std::abs(k2_min)) {
-            if (c1 < 0.0 && c2 < 0.0) {
-                return VALLEY;
-            }
+        if (e1 * e2 >= 0.0) {
+            return NONE;
+        }
+
+        const double c1 = e1 * dot(v2->pos() - v1->pos(), t1);
+        const double c2 = e2 * dot(v1->pos() - v2->pos(), t2);
+        if (isRidge && c1 > 0.0 && c2 > 0.0) {
+            return RIDGE;
+        }
+
+        if (isValley && c1 < 0.0 && c2 < 0.0) {
+            return VALLEY;
         }
 
         return NONE;
@@ -569,15 +554,19 @@ std::tuple<EigenMatrix, EigenVector> getFeatureLineFieldWithFlags(const Mesh &me
     std::vector<int> faceRVFlags(mesh.numFaces());
     for (size_t i = 0; i < mesh.numFaces(); i++) {
         const Face *f = mesh.face(i);
+        if (f->isHole()) {
+            continue;
+        }
+
         std::vector<const Vertex *> vs;
         for (auto it = f->v_begin(); it != f->v_end(); ++it) {
             vs.push_back(it.ptr());
         }
         Assertion(vs.size() == 3, "Non-triangle face detected!");
 
-        const int rv0 = checkRV(vs[0], vs[1]);
-        const int rv1 = checkRV(vs[1], vs[2]);
-        const int rv2 = checkRV(vs[2], vs[0]);
+        const int rv0 = checkRidgeValley(vs[0], vs[1]);
+        const int rv1 = checkRidgeValley(vs[1], vs[2]);
+        const int rv2 = checkRidgeValley(vs[2], vs[0]);
         if (rv0 != NONE || rv1 != NONE || rv2 != NONE) {
             if (rv0 >= 0 && rv1 >= 0 && rv2 >= 0) {
                 faceRVFlags[i] = VALLEY;
@@ -595,6 +584,10 @@ std::tuple<EigenMatrix, EigenVector> getFeatureLineFieldWithFlags(const Mesh &me
     ridgeValleyFlags.setZero();
     for (size_t i = 0; i < mesh.numFaces(); i++) {
         const Face *f = mesh.face(i);
+        if (f->isHole()) {
+            continue;
+        }
+
         if (faceRVFlags[f->index()] != NONE) {
             continue;
         }
@@ -654,7 +647,31 @@ std::tuple<EigenMatrix, EigenVector> getFeatureLineFieldWithFlags(const Mesh &me
         }
     }
 
-    // Solve Laplace equation
+    // Only extend directions in components with a prescribed direction
+    std::vector<uint8_t> reachable(mesh.numVertices(), 0);
+    std::queue<int> frontier;
+    for (size_t i = 0; i < ridgeValleyFlags.size(); ++i) {
+        if (ridgeValleyFlags(i) != 0.0) {
+            reachable[i] = 1;
+            frontier.push(static_cast<int>(i));
+        }
+    }
+
+    while (!frontier.empty()) {
+        const int head = frontier.front();
+        frontier.pop();
+
+        const Vertex *v = mesh.vertex(head);
+        for (auto it = v->v_begin(); it != v->v_end(); ++it) {
+            const int j = it->index();
+            if (!reachable[j]) {
+                reachable[j] = 1;
+                frontier.push(j);
+            }
+        }
+    }
+
+    // Construct the Laplacian
     std::vector<EigenTriplet> tripNonRV;
     std::vector<EigenTriplet> tripRV;
     std::unordered_map<uint32_t, uint32_t> uniqueNonRV;
@@ -663,7 +680,7 @@ std::tuple<EigenMatrix, EigenVector> getFeatureLineFieldWithFlags(const Mesh &me
     int countRV = 0;
     for (size_t i = 0; i < mesh.numVertices(); i++) {
         const Vertex *v = mesh.vertex(i);
-        if (ridgeValleyFlags(i) == 0.0) {
+        if (reachable[i] != 0 && ridgeValleyFlags(i) == 0.0) {
             // non-ridge-valley vertex
             if (uniqueNonRV.count(i) == 0) {
                 uniqueNonRV[i] = countNonRV;
@@ -697,32 +714,48 @@ std::tuple<EigenMatrix, EigenVector> getFeatureLineFieldWithFlags(const Mesh &me
         }
     }
 
-    EigenSparseMatrix LL(countNonRV, countNonRV);
-    LL.setFromTriplets(tripNonRV.begin(), tripNonRV.end());
-    EigenSparseMatrix SS(countNonRV, countRV);
-    SS.setFromTriplets(tripRV.begin(), tripRV.end());
+    // Interpolate the ridge/valley directions to the non-ridge-valley vertices
+    if (countNonRV != 0) {
+        // Solve the linear system
+        EigenSparseMatrix LL(countNonRV, countNonRV);
+        LL.setFromTriplets(tripNonRV.begin(), tripNonRV.end());
+        EigenSparseMatrix SS(countNonRV, countRV);
+        SS.setFromTriplets(tripRV.begin(), tripRV.end());
 
-    EigenMatrix bbNonRV(countNonRV, 3);
-    bbNonRV.setZero();
-    for (auto it : uniqueNonRV) {
-        const Vec3 &v = rvDirections[it.first];
-        bbNonRV.row(it.second) << v.x(), v.y(), v.z();
-    }
+        EigenMatrix bbNonRV(countNonRV, 3);
+        bbNonRV.setZero();
+        for (auto it : uniqueNonRV) {
+            const Vec3 &v = rvDirections[it.first];
+            bbNonRV.row(it.second) << v.x(), v.y(), v.z();
+        }
 
-    EigenMatrix xxRV(countRV, 3);
-    xxRV.setZero();
-    for (auto it : uniqueRV) {
-        const Vec3 &v = rvDirections[it.first];
-        xxRV.row(it.second) << v.x(), v.y(), v.z();
-    }
+        EigenMatrix xxRV(countRV, 3);
+        xxRV.setZero();
+        for (auto it : uniqueRV) {
+            const Vec3 &v = rvDirections[it.first];
+            xxRV.row(it.second) << v.x(), v.y(), v.z();
+        }
 
-    EigenMatrix bb = -SS * xxRV;
-    Eigen::SimplicialLDLT<EigenSparseMatrix> solver(LL);
-    EigenMatrix xx = solver.solve(bb);
-
-    for (auto it : uniqueNonRV) {
-        const int i = it.second;
-        rvDirections[it.first] = normalize(Vec3(xx(i, 0), xx(i, 1), xx(i, 2)));
+        EigenMatrix bb = -SS * xxRV;
+        Eigen::SimplicialLDLT<EigenSparseMatrix> solver(LL);
+        if (solver.info() != Eigen::Success) {
+            Warn("Solving ridge/valley direction field: factorization failed!");
+        } else {
+            EigenMatrix xx = solver.solve(bb);
+            if (!xx.allFinite()) {
+                Warn("Solving ridge/valley direction field: non-finite solution!");
+            } else {
+                for (auto it : uniqueNonRV) {
+                    const int i = it.second;
+                    Vec3 v = Vec3(xx(i, 0), xx(i, 1), xx(i, 2));
+                    const double norm = length(v);
+                    if (std::isfinite(norm) && norm > 0.0) {
+                        v /= norm;
+                        rvDirections[it.first] = v;
+                    }
+                }
+            }
+        }
     }
 
     // Convert std::vector to EigenMatrix

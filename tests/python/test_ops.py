@@ -33,7 +33,7 @@ def test_hks(filename):
     mesh.fill_holes()
 
     L = tms.get_mesh_laplacian(mesh, tms.MeshLaplace.COTANGENT)
-    K = min(L.shape[0], 200)
+    K = min(200, L.shape[0] - 1)
 
     try:
         tms.get_heat_kernel_signatures(L, K)
@@ -43,7 +43,7 @@ def test_hks(filename):
     assert mesh.verify(), 'Mesh verification failed!'
 
 
-@pytest.mark.parametrize('method, filename', product(methods, filenames))
+@pytest.mark.parametrize('method, filename', list(product(methods, filenames)))
 def test_ops_method(method, filename):
     filename = os.path.join(CWD, model_dir, filename)
     mesh = tms.Mesh(filename)

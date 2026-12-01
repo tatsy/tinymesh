@@ -1,5 +1,8 @@
 """Mesh processing with a C++ core and optional Python visualization."""
 
+__version__ = '0.2.6'
+
+
 from ._core import (
     Face,
     Mesh,
@@ -26,8 +29,6 @@ from ._core import (
     get_principal_curvatures_with_derivatives,
 )
 
-
-__version__ = '0.2.5'
 
 __all__ = [
     'Mesh',

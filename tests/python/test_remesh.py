@@ -35,7 +35,7 @@ def test_hole_fill(filename):
     assert mesh.verify(), 'Mesh verification failed!'
 
 
-@pytest.mark.parametrize('method, filename', product(methods, filenames))
+@pytest.mark.parametrize('method, filename', list(product(methods, filenames)))
 def test_remesh_method(method, filename):
     filename = os.path.join(CWD, model_dir, filename)
     mesh = tms.Mesh(filename)

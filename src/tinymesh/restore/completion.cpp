@@ -94,6 +94,18 @@ void holeFillAdvancingFront(Mesh &mesh, Face *face) {
 }
 
 void holeFillContextCoherent(Mesh &mesh, int maxiters) {
+    bool hasHole = false;
+    for (int i = 0; i < (int)mesh.numFaces(); i++) {
+        if (mesh.face(i)->isHole()) {
+            hasHole = true;
+            break;
+        }
+    }
+
+    if (!hasHole) {
+        return;
+    }
+
     // 0. lock non-hole vertices
     for (size_t i = 0; i < mesh.numVertices(); i++) {
         mesh.vertex(i)->lock();
@@ -129,7 +141,7 @@ void holeFillContextCoherent(Mesh &mesh, int maxiters) {
     std::vector<double> mus = { 0.0, 0.5 * maxK, maxK };
     std::vector<double> vars = { 1.0, 1.0, 1.0 };
 
-    auto gauss = [](double x, double v) -> double { return std::exp(-0.5 * x * x / v) / std::sqrt(2.0 * Pi * v); };
+    auto gauss = [](double x, double v) -> double { return std::exp(-0.5 * x * x / v) / std::sqrt(kTwoPi * v); };
 
     for (int kIter = 0; kIter < 20; kIter++) {
         // E step
@@ -186,7 +198,8 @@ void holeFillContextCoherent(Mesh &mesh, int maxiters) {
         auto start = std::chrono::system_clock::now();
 
         const EigenSparseMatrix L = getMeshLaplacian(mesh, MeshLaplace::Cotangent);
-        const EigenMatrix hks_ = getHeatKernelSignatures(L, 300, 100);
+        const int K = std::min(300, static_cast<int>(L.rows()) - 1);
+        const EigenMatrix hks_ = getHeatKernelSignatures(L, K, 100);
         hksDims = (int)hks_.cols();
         for (size_t i = 0; i < mesh.numVertices(); i++) {
             Vertex *v = mesh.vertex(i);
@@ -548,7 +561,7 @@ void holeFillContextCoherent(Mesh &mesh, int maxiters) {
                     const Vec3 vr = it->rev()->next()->dst()->pos();
                     const double al = angle(v0, vl, v1);
                     const double ar = angle(v0, vr, v1);
-                    if (al + ar > Pi) {
+                    if (al + ar > kPi) {
                         if (mesh.flipHE(it.ptr())) {
                             isRepaired = true;
                             update = true;
@@ -576,7 +589,7 @@ void holeFillContextCoherent(Mesh &mesh, int maxiters) {
                     const Vec3 vr = it->rev()->next()->dst()->pos();
                     const double al = angle(v0, vl, v1);
                     const double ar = angle(v0, vr, v1);
-                    if (al < Pi / 10.0 || ar < Pi / 10.0) {
+                    if (al < 0.1 * kPi || ar < 0.1 * kPi) {
                         if (mesh.collapseHE(it.ptr())) {
                             isRepaired = true;
                             update = true;

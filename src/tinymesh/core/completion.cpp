@@ -4,6 +4,7 @@
 #include <fstream>
 #include <utility>
 #include <queue>
+#include <limits>
 #include <unordered_set>
 
 #include <Eigen/SparseCholesky>
@@ -13,6 +14,7 @@
 #include "vertex.h"
 #include "face.h"
 #include "halfedge.h"
+#include "constants.h"
 
 namespace tinymesh {
 
@@ -99,11 +101,11 @@ void Mesh::holeFillMinDihedral_(Face *face, double dihedralBound) {
         count++;
     }
 
-    Eigen::MatrixXd Warea(n_verts, n_verts);
-    Eigen::MatrixXd Wangle(n_verts, n_verts);
+    EigenMatrix Warea(n_verts, n_verts);
+    EigenMatrix Wangle(n_verts, n_verts);
     Eigen::MatrixXi O(n_verts, n_verts);
-    Warea.setConstant(1.0e12);
-    Wangle.setConstant(1.0e12);
+    Warea.setConstant(std::numeric_limits<double>::infinity());
+    Wangle.setConstant(std::numeric_limits<double>::infinity());
     O.setConstant(-1);
     for (int i = 0; i < n_verts - 1; i++) {
         Warea(i, i + 1) = 0.0;
@@ -120,8 +122,8 @@ void Mesh::holeFillMinDihedral_(Face *face, double dihedralBound) {
 
             const Vec3 v01rev = he01->rev()->next()->dst()->pos();
             const Vec3 v12rev = he12->rev()->next()->dst()->pos();
-            const double a01 = Pi - dihedral(v2, v0, v1, v01rev);
-            const double a12 = Pi - dihedral(v0, v1, v2, v12rev);
+            const double a01 = kPi - dihedral(v2, v0, v1, v01rev);
+            const double a12 = kPi - dihedral(v0, v1, v2, v12rev);
             Wangle(i, i + 2) = std::max(a01, a12);
 
             O(i, i + 2) = i + 1;
@@ -154,13 +156,20 @@ void Mesh::holeFillMinDihedral_(Face *face, double dihedralBound) {
                     v12rev = boundary[O(m, k)]->pos();
                 }
 
-                const double a01 = Pi - dihedral(v2, v0, v1, v01rev);
-                const double a12 = Pi - dihedral(v0, v1, v2, v12rev);
+                const double a01 = kPi - dihedral(v2, v0, v1, v01rev);
+                const double a12 = kPi - dihedral(v0, v1, v2, v12rev);
                 const double D = std::max(a01, a12);
                 const double WangleNew = std::max(D, std::max(Wangle(i, m), Wangle(m, k)));
 
-                if (WangleNew < Wangle(i, k) ||
-                    (abs(WangleNew - Wangle(i, k)) < dihedralBound && WareaNew < Warea(i, k))) {
+                const double currentAngle = Wangle(i, k);
+                const bool betterArea = WareaNew < Warea(i, k);
+                const bool betterAngle = WangleNew < currentAngle;
+                const bool sameAngle = WangleNew == currentAngle;
+                const bool withinBound = std::abs(WangleNew - currentAngle) < dihedralBound;
+
+                const bool isBetter =
+                    dihedralBound >= kPi ? betterArea : (betterAngle || (betterArea && (sameAngle || withinBound)));
+                if (isBetter) {
                     Warea(i, k) = WareaNew;
                     Wangle(i, k) = WangleNew;
                     O(i, k) = m;
@@ -204,10 +213,9 @@ void Mesh::holeFillMinDihedral_(Face *face, double dihedralBound) {
 
     for (auto f : new_faces) {
         for (auto it = f->he_begin(); it != f->he_end(); ++it) {
-            if (it->rev_ == NULL) {
+            if (it->rev_ == nullptr) {
                 auto e = he2pair[it.ptr()];
-                int i = std::get<0>(e);
-                int j = std::get<1>(e);
+                const auto [i, j] = e;
 
                 auto r = E(j, i);
                 if (pair2he.count(r) != 0) {
@@ -220,6 +228,11 @@ void Mesh::holeFillMinDihedral_(Face *face, double dihedralBound) {
                 } else {
                     Debug("{} {} {}\n", i, j, (void *)it.ptr());
                 }
+            }
+
+            if (it->rev_ != nullptr) {
+                it->isBoundary_ = false;
+                it->rev_->isBoundary_ = false;
             }
         }
     }
@@ -344,7 +357,7 @@ void Mesh::holeFillAdvancingFront_(Face *face) {
             const double inner = dot(e1, e2);
             double theta = std::atan2(sign * length(outer), inner);
             if (theta < 0.0) {
-                theta = theta + 2.0 * Pi;
+                theta = theta + kTwoPi;
             }
 
             if (theta < minAngle) {
@@ -355,7 +368,7 @@ void Mesh::holeFillAdvancingFront_(Face *face) {
 
         // Put new triangles
         std::vector<Face *> newFaces;
-        if (minAngle <= Pi * (75.0 / 180.0)) {
+        if (minAngle <= kPi * (75.0 / 180.0)) {
             const int prev = (minIndex - 1 + N) % N;
             const int next = (minIndex + 1) % N;
 
@@ -377,7 +390,7 @@ void Mesh::holeFillAdvancingFront_(Face *face) {
             face->halfedge_ = new_he;
             new_he->face_ = face;
 
-        } else if (minAngle <= Pi * (135.0 / 180.0)) {
+        } else if (minAngle <= kPi * (135.0 / 180.0)) {
             const int prev = (minIndex - 1 + N) % N;
             const int next = (minIndex + 1) % N;
 

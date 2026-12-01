@@ -15,7 +15,8 @@
 namespace tinymesh {
 
 /**
- * Hausdorff distance of two meshes 
+ * Hausdorff distance of two meshes
+ * @details This is calculated using sampling points, so it's an approximation.
  */
 TINYMESH_API double getHausdorffDistance(const Mesh &m0, const Mesh &m1);
 
@@ -37,7 +38,9 @@ enum MeshLaplace : int {
 TINYMESH_API EigenSparseMatrix getMeshLaplacian(const Mesh &mesh, MeshLaplace type);
 
 /**
- * 
+ * Compute heat kernel signatures [Sun et al. 2009]
+ * @param L the symmetric mesh Laplacian
+ * @param K the number of eigenvalues/eigenvectors to compute (2 <= K < L.rows(), default: 300)
  */
 TINYMESH_API EigenMatrix getHeatKernelSignatures(const EigenSparseMatrix &L, int K = 300, int nTimes = 100);
 
@@ -45,7 +48,7 @@ TINYMESH_API EigenMatrix getHeatKernelSignatures(const EigenSparseMatrix &L, int
  * Compute per-vertex curvature tensor (i.e., the 2nd fundamental form)
  */
 TINYMESH_API void getCurvatureTensors(const Mesh &mesh, std::vector<EigenMatrix2> &tensors,
-                                      const std::vector<LocalFrame> &frames);
+                                      std::vector<LocalFrame> &frames);
 
 /**
  * Compute principal curvatures and their directions [Rusinkiewicz 2004]

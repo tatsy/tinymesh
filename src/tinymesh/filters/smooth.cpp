@@ -1,5 +1,6 @@
 #include "filters.h"
 
+#include <cmath>
 #include <algorithm>
 #include <unordered_map>
 
@@ -102,6 +103,7 @@ void implicitFairing(Mesh &mesh, double epsilon, int iterations) {
      * This method is based on the following paper. The normalized version in Sec.5.5 is used.
      * Desbrun et al. "Implicit Fairing of Irregular Meshes using Diffusion and Curvature Flow", 1999.
      */
+    using MatrixNx3 = Eigen::Matrix<double, Eigen::Dynamic, 3>;
 
     for (int it = 0; it < iterations; it++) {
         // Indexing vertices
@@ -112,32 +114,48 @@ void implicitFairing(Mesh &mesh, double epsilon, int iterations) {
         }
 
         // Compute diffusion matrix
-        Eigen::MatrixXd X(n_verts, 3);
+        MatrixNx3 X(n_verts, 3);
         std::vector<Triplet> triplets;
 
         for (int i = 0; i < n_verts; i++) {
             Vertex *v = mesh.vertex(i);
 
+            const Vec3 pos = v->pos();
+            X(i, 0) = pos.x();
+            X(i, 1) = pos.y();
+            X(i, 2) = pos.z();
+
+            if (v->isBoundary() || v->isLocked()) {
+                continue;
+            }
+
             // Compute weights
             double sumW = 0.0;
-            std::vector<Triplet> tripletsInColumn;
+            std::vector<Triplet> rowWeights;
             for (auto he_it = v->he_begin(); he_it != v->he_end(); ++he_it) {
-                const double W = he_it->cotWeight();
-                tripletsInColumn.emplace_back(i, he_it->dst()->index(), W);
-                if (std::isnan(W) || std::isinf(W)) {
-                    Warn("NaN of inf matrix entry is detedted!");
+                const double w = he_it->cotWeight();
+                if (!std::isfinite(w)) {
+                    Warn("Implicit fairing: non-finite cotangent weight at vertex {}.", i);
+                    return;
                 }
-                sumW += W;
+                rowWeights.emplace_back(i, he_it->dst()->index(), w);
+                sumW += w;
             }
 
-            for (const auto &t : tripletsInColumn) {
-                triplets.emplace_back(t.row(), t.col(), t.value() / sumW);
+            if (!std::isfinite(sumW) || sumW == 0.0) {
+                Warn("Implicit fairing: invalid cotangent weight sum at vertex {}.", i);
+                return;
+            }
+
+            for (const auto &t : rowWeights) {
+                const double w = t.value() / sumW;
+                if (!std::isfinite(w)) {
+                    Warn("Implicit fairing: non-finite normalized weight at vertex {}.", i);
+                    return;
+                }
+                triplets.emplace_back(t.row(), t.col(), w);
             }
             triplets.emplace_back(i, i, -1.0);
-
-            X(i, 0) = v->pos()[0];
-            X(i, 1) = v->pos()[1];
-            X(i, 2) = v->pos()[2];
         }
 
         // Solve sparse linear system
@@ -149,17 +167,28 @@ void implicitFairing(Mesh &mesh, double epsilon, int iterations) {
 
         SparseMatrix A = I - epsilon * K;
 
-        Eigen::BiCGSTAB<SparseMatrix> cg;
-        cg.setTolerance(1.0e-6);
-        cg.setMaxIterations(50);
-        cg.compute(A);
+        Eigen::BiCGSTAB<SparseMatrix> solver;
+        solver.setTolerance(1.0e-6);
+        solver.setMaxIterations(50);
+        solver.compute(A);
+        if (solver.info() != Eigen::Success) {
+            Warn("Implicit fairing: solver setup failed at iteration {}.", it + 1);
+            return;
+        }
 
-        Eigen::MatrixXd Xnext(n_verts, 3);
-        Xnext = cg.solve(X);
+        const MatrixNx3 Xnext = solver.solve(X);
+        if (solver.info() != Eigen::Success) {
+            Warn("Implicit fairing: solver failed at iteration {}.", it + 1);
+            return;
+        }
 
         for (int i = 0; i < n_verts; i++) {
-            const Vec3 newpos = Vec3(Xnext(i, 0), Xnext(i, 1), Xnext(i, 2));
-            mesh.vertex(i)->setPos(newpos);
+            Vertex *v = mesh.vertex(i);
+            if (v->isBoundary() || v->isLocked()) {
+                continue;
+            }
+
+            v->setPos(Vec3(Xnext(i, 0), Xnext(i, 1), Xnext(i, 2)));
         }
     }
 }

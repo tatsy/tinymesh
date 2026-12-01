@@ -66,23 +66,19 @@ size_t Mesh::numFaces() const {
 }
 
 void Mesh::load(const std::string &filename) {
-    // Clear existing elements
-    vertices_.clear();
-    halfedges_.clear();
-    faces_.clear();
-    indices_.clear();
-
     // Load new mesh
+    Mesh newMesh;
     const std::string ext = fs::path(filename.c_str()).extension().string();
     if (ext == ".obj") {
-        loadOBJ(filename);
+        newMesh.loadOBJ(filename);
     } else if (ext == ".ply") {
-        loadPLY(filename);
+        newMesh.loadPLY(filename);
     } else {
-        Error("Unsupported file extension: {}", ext.c_str());
+        Error("Unsupported file extension: {}", ext);
     }
 
-    construct();
+    newMesh.construct();
+    *this = std::move(newMesh);
 }
 
 void Mesh::construct(const std::vector<Vec3> &vertices, const std::vector<uint32_t> &indices) {
@@ -111,7 +107,40 @@ void Mesh::construct(const std::vector<Vec3> &vertices, const std::vector<uint32
 }
 
 Mesh Mesh::clone() {
-    return Mesh(this->getVertices(), this->getVertexIndices());
+    Mesh cloned;
+    cloned.indices_ = indices_;
+    cloned.vertices_.reserve(vertices_.size());
+    cloned.halfedges_.reserve(halfedges_.size());
+    cloned.faces_.reserve(faces_.size());
+
+    for (const auto &v : vertices_) {
+        cloned.vertices_.push_back(std::make_shared<Vertex>(*v));
+    }
+    for (const auto &he : halfedges_) {
+        cloned.halfedges_.push_back(std::make_shared<Halfedge>(*he));
+    }
+    for (const auto &f : faces_) {
+        cloned.faces_.push_back(std::make_shared<Face>(*f));
+    }
+
+    const auto remap = [](const auto *source, const auto &elements) {
+        return source == nullptr ? nullptr : elements.at(source->index()).get();
+    };
+
+    for (auto &v : cloned.vertices_) {
+        v->halfedge_ = remap(v->halfedge_, cloned.halfedges_);
+    }
+    for (auto &he : cloned.halfedges_) {
+        he->src_ = remap(he->src_, cloned.vertices_);
+        he->next_ = remap(he->next_, cloned.halfedges_);
+        he->rev_ = remap(he->rev_, cloned.halfedges_);
+        he->face_ = remap(he->face_, cloned.faces_);
+    }
+    for (auto &f : cloned.faces_) {
+        f->halfedge_ = remap(f->halfedge_, cloned.halfedges_);
+    }
+
+    return cloned;
 }
 
 std::vector<Vec3> Mesh::getVertices() const {
@@ -224,7 +253,6 @@ void Mesh::construct() {
     vertexDegree.reserve(vertices_.size());
     for (int i = 0; i < (int)indices_.size(); i += ngon) {
         // Check polygon duplication
-        bool isDuplicated = false;
         for (int j = 0; j < ngon; j++) {
             const uint32_t a = indices_[i + j];
             const uint32_t b = indices_[i + (j + 1) % ngon];
@@ -757,7 +785,7 @@ bool Mesh::splitHE(Halfedge *he) {
     return true;
 }
 
-bool Mesh::collapseHE(Halfedge *he) {
+std::optional<Vertex *> Mesh::collapseHE(Halfedge *he, std::optional<Vec3> targetPos) {
     /*
      *  Collapse halfedge v0->v2.
      *         v1
@@ -782,7 +810,7 @@ bool Mesh::collapseHE(Halfedge *he) {
 
     // Skip halfedge at the boundary
     if (he->face()->isBoundary() || he->rev()->face()->isBoundary()) {
-        return false;
+        return std::nullopt;
     }
 
     // Check degrees of end points
@@ -790,15 +818,17 @@ bool Mesh::collapseHE(Halfedge *he) {
     Vertex *v1 = he->prev()->src();
     Vertex *v2 = rev->src();
     Vertex *v3 = rev->prev()->src();
-
     Assertion(v0->index_ < (int)vertices_.size(), "Daemon vertex detected!");
     Assertion(v1->index_ < (int)vertices_.size(), "Daemon vertex detected!");
     Assertion(v2->index_ < (int)vertices_.size(), "Daemon vertex detected!");
     Assertion(v3->index_ < (int)vertices_.size(), "Daemon vertex detected!");
 
     if (v0->degree() <= 3 || v1->degree() <= 4 || v2->degree() <= 3 || v3->degree() <= 4) {
-        return false;
+        return std::nullopt;
     }
+
+    // Target position
+    const Vec3 newPos = targetPos.value_or(v0->pos());
 
     // Collect neighboring vertices of the one to be removed
     std::vector<Vertex *> neighbors;
@@ -820,34 +850,25 @@ bool Mesh::collapseHE(Halfedge *he) {
     }
 
     if (numUnion != 2) {
-        return false;
+        return std::nullopt;
     }
 
-    // Check unsafe collapse (face flip)
-    Vec3 norm(0.0);
-    for (size_t i = 0; i < neighbors.size(); i++) {
-        const size_t j = (i + 1) % neighbors.size();
-        const Vec3 e1 = neighbors[i]->pos() - v2->pos();
-        const Vec3 e2 = neighbors[j]->pos() - v2->pos();
-        norm += cross(e1, e2);
-    }
+    // Check a face remaining after collapse
+    for (const Vertex *v : { v0, v2 }) {
+        for (auto it = v->he_begin(); it != v->he_end(); ++it) {
+            const Face *f = it->face();
+            if (f == he->face() || f == rev->face() || f->isHole()) {
+                continue;
+            }
 
-    // Degenerated face if norm is zero-length
-    if (length(norm) == 0.0) {
-        return false;
-    }
-    norm = normalize(norm);
-
-    double sign = 0.0;
-    for (size_t i = 0; i < neighbors.size(); i++) {
-        const size_t j = (i + 1) % neighbors.size();
-        const Vec3 e1 = neighbors[i]->pos() - v0->pos();
-        const Vec3 e2 = neighbors[j]->pos() - v0->pos();
-        const double s = dot(norm, cross(e1, e2));
-        if (sign * s < 0.0) {
-            return false;
+            const Vec3 a = it->dst()->pos();
+            const Vec3 b = it->next()->dst()->pos();
+            const Vec3 p = v->pos();
+            const double alignment = dot(cross(a - p, b - p), cross(a - newPos, b - newPos));
+            if (!std::isfinite(alignment) || alignment <= 0.0) {
+                return std::nullopt;
+            }
         }
-        sign = s;
     }
 
     // Update origins of all outward halfedges
@@ -904,8 +925,9 @@ bool Mesh::collapseHE(Halfedge *he) {
 
     // Remove vertices
     removeVertex(v_remove);
+    v_remain->setPos(newPos);
 
-    return true;
+    return v_remain;
 }
 
 bool Mesh::collapseFace(Face *f) {
@@ -917,18 +939,11 @@ bool Mesh::collapseFace(Face *f) {
 
     Halfedge *he1 = hes[0];
     Halfedge *he2 = he1->next_->rev_;
-    bool ret = collapseHE(he1);
+    const bool first = collapseHE(he1).has_value();
     Assertion(he2->index() >= 0 && he2->index() < numHalfedges(), "Error!!");
+    const bool second = collapseHE(he2).has_value();
 
-    ret &= collapseHE(he2);
-
-    return ret;
-
-    // if (!collapseHE(he1) || !collapseHE(he2)) {
-    //     return false;
-    // }
-
-    // return true;
+    return first && second;
 }
 
 bool Mesh::flipHE(Halfedge *he) {
@@ -1018,7 +1033,7 @@ void Mesh::triangulate(Face *face) {
 
 bool Mesh::verify() const {
     bool success = true;
-    for (int i = 0; i < (int)vertices_.size(); i++) {
+    for (int i = 0; i < (int)vertices_.size(); ++i) {
         Vertex *v = vertices_[i].get();
         if (v->index() != i) {
             Warn("Vertex index does not match array index: v[{}].index = {}", i, v->index());
@@ -1027,15 +1042,33 @@ bool Mesh::verify() const {
         success &= verifyVertex(v);
     }
 
-    for (int i = 0; i < (int)halfedges_.size(); i++) {
-        auto he = halfedges_[i];
+    for (int i = 0; i < (int)halfedges_.size(); ++i) {
+        const Halfedge *he = halfedges_[i].get();
+        if (he == nullptr || he->src() == nullptr || he->next() == nullptr || he->rev() == nullptr ||
+            he->face() == nullptr) {
+            Warn("Incomplete halfedge links at index {}.", i);
+            return false;
+        }
+
+        const Halfedge *rev = he->rev();
+        if (rev->rev() != he) {
+            Warn("Reverse pairing is not reciprocal at halfedge {}.", i);
+            return false;
+        }
+
         if (he->index() != i) {
             Warn("Halfedge index does not match array index: he[{}].index = {}", i, he->index());
             success = false;
         }
+
+        const bool expectedBoundary = (he->face()->isHole() || rev->face()->isHole());
+        if (he->isBoundary() != expectedBoundary) {
+            Warn("Incorrect boundary flag at halfedge {}.", i);
+            success = false;
+        }
     }
 
-    for (int i = 0; i < (int)faces_.size(); i++) {
+    for (int i = 0; i < (int)faces_.size(); ++i) {
         auto f = faces_[i];
         if (f->index() != i) {
             Warn("Face index does not match array index: f[{}].index = {}", i, f->index());
@@ -1059,8 +1092,7 @@ bool Mesh::verifyVertex(Vertex *v) const {
     }
 
     Vec3 p = v->pos();
-    if (std::isinf(p[0]) || std::isnan(p[0]) || std::isinf(p[1]) || std::isnan(p[1]) || std::isinf(p[2]) ||
-        std::isnan(p[2])) {
+    if (!std::isfinite(p[0]) || !std::isfinite(p[1]) || !std::isfinite(p[2])) {
         Warn("Inf of NaN found at v[{}]: ({}, {}, {})\n", v->index(), p[0], p[1], p[2]);
         success = false;
     }

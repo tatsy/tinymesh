@@ -1,9 +1,4 @@
-import sys
-import subprocess
-from textwrap import dedent
 from importlib import metadata, resources
-
-import pytest
 
 import tinymesh
 from tinymesh import _core
