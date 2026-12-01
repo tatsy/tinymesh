@@ -1,0 +1,95 @@
+{
+  // File watches
+  "files.watcherExclude": {
+    "**/.git/objects/**": true,
+    "**/.git/subtree-cache/**": true,
+    "**/node_modules/**": true,
+    "**/.venv/**": true,
+    "**/.mypy_cache/**": true,
+    "**/.pytest_cache/**": true,
+    "**/.ruff_cache/**": true
+  },
+  // General
+  "[json][jsonc][jsonl][yaml]": {
+    "editor.tabSize": 2,
+    "editor.insertSpaces": true,
+    "editor.formatOnSave": true,
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "[toml]": {
+    "editor.tabSize": 2,
+    "editor.insertSpaces": true,
+    "editor.formatOnSave": true,
+    "editor.defaultFormatter": "tamasfe.even-better-toml"
+  },
+  // C++
+  "C_Cpp.codeAnalysis.clangTidy.path": "clang-tidy",
+  "C_Cpp.codeAnalysis.clangTidy.enabled": false,
+  "C_Cpp.codeAnalysis.clangTidy.useBuildPath": false,
+  "C_Cpp.codeAnalysis.runAutomatically": false,
+  "C_Cpp.codeAnalysis.exclude": {
+    "${workspaceFolder}/src/eigen3": false
+  },
+  // C/C++ Flylint
+  "c-cpp-flylint.debug": true,
+  "c-cpp-flylint.language": "c++",
+  "c-cpp-flylint.standard": ["c++20"],
+  "c-cpp-flylint.clang.enable": false,
+  "c-cpp-flylint.cppcheck.enable": false,
+  "c-cpp-flylint.cppcheck.extraArgs": [],
+  "c-cpp-flylint.cppcheck.suppressions": [
+    "*:src/eigen3/*:*",
+    "*:src/glfw/*:*",
+    "*:src/glm/*:*",
+    "*:src/imgui/*:*",
+    "*:src/tinyobjloader/*:*",
+    "*:src/tinyply/*:*"
+  ],
+  "c-cpp-flylint.lizard.enable": false,
+  "c-cpp-flylint.flawfinder.enable": false,
+  "c-cpp-flylint.flexelint.enable": false,
+  "c-cpp-flylint.pclintplus.enable": false,
+  "c-cpp-flylint.defines": [],
+  "[c][cpp]": {
+    "editor.formatOnSave": true,
+    "editor.formatOnType": false
+  },
+  // CMake
+  "cmake.useCMakePresets": "always",
+  // Spell check
+  "cSpell.languageSettings": [
+    {
+      "languageId": "c,cpp",
+      "allowCompoundWords": true,
+      "includeRegExpList": ["CStyleComment", "string"]
+    }
+  ],
+  // Python
+  "flake8.enabled": false,
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv",
+  "python.languageServer": "None",
+  "python.analysis.typeCheckingMode": "off",
+  "[python]": {
+    "editor.formatOnSave": true,
+    "editor.defaultFormatter": "charliermarsh.ruff",
+    "editor.codeActionsOnSave": {
+      "source.fixAll.ruff": "explicit",
+      "source.organizeImports": "never",
+      "source.organizeImports.ruff": "explicit"
+    }
+  },
+  "ruff.enable": true,
+  "ruff.lint.enable": true,
+  "ruff.configuration": "${workspaceFolder}/pyproject.toml",
+  "ruff.configurationPreference": "filesystemFirst",
+  "ty.path": ["${workspaceFolder}/.venv/bin/ty"],
+  "ty.diagnosticMode": "workspace",
+  "ty.disableLanguageServices": false,
+  "ty.inlayHints.callArgumentNames": true,
+  "ty.inlayHints.variableTypes": false,
+  "notebook.formatOnSave.enabled": true,
+  "notebook.formatOnCellExecution": true,
+  "notebook.codeActionsOnSave": {
+    "notebook.source.organizeImports": "explicit"
+  }
+}

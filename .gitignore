@@ -1,6 +1,5 @@
 # IDE
 .idea/*
-.vscode/*
 build/*
 benchmarks/results/
 Debug/*

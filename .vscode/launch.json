@@ -1,0 +1,27 @@
+{
+    "configurations": [
+    
+        {
+            "name": "Release - example_hole_fill",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/bin/example_hole_fill.exe",
+            "args": [
+                "./data/models/bunny.ply"
+            ],
+            "stopAtEntry": false,
+            "cwd": "${workspaceFolder}",
+        },
+        {
+            "name": "Debug - example_hole_fill",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/bin/example_hole_fill-debug.exe",
+            "args": [
+                "./data/models/bunny_mini.ply"
+            ],
+            "stopAtEntry": false,
+            "cwd": "${workspaceFolder}",
+        },
+    ]
+}
