@@ -20,6 +20,7 @@ using Candidate = std::pair<double, int>;  // cost, faceId
 
 struct FaceSample {
     Vec3 normal = Vec3(0.0, 0.0, 0.0);
+    Vec3 centroid = Vec3(0.0, 0.0, 0.0);
     double area = 0.0;
 };
 
@@ -81,82 +82,43 @@ DChartProxy fitProxy(std::span<const FaceSample> samples, std::span<const uint32
     return { .axis = axis, .cosTheta = dot(axis, mean) };
 }
 
-std::tuple<double, double, double> computeCost(Mesh &mesh, const DChartState &chart,
-                                               std::span<const FaceSample> samples, std::span<const int> faceLabels,
-                                               const uint32_t chartId, const uint32_t faceId) {
-    // Fit cost
-    const auto costF = chart.proxy.fitError(samples[faceId].normal);
+std::vector<double> computeChartDistances(const Mesh &mesh, int chartId, uint32_t seedFace,
+                                          std::span<const FaceSample> samples, std::span<const int> faceLabels) {
+    std::vector<double> dist(samples.size(), std::numeric_limits<double>::infinity());
+    std::priority_queue<Candidate, std::vector<Candidate>, std::greater<Candidate>> queue;
 
-    // Compactness cost
-    double costC = -1.0;
-    std::vector<double> dist(samples.size(), std::numeric_limits<double>::max());
-    using node_t = std::pair<double, uint32_t>;
-    std::priority_queue<node_t, std::vector<node_t>, std::greater<node_t>> que;
-    que.emplace(0.0, chart.seedFace);
-    dist[chart.seedFace] = 0.0;
-    while (!que.empty()) {
-        const auto [cost, current] = que.top();
-        que.pop();
+    dist[seedFace] = 0.0;
+    queue.emplace(0.0, seedFace);
 
-        if (cost > dist[current]) {
+    while (!queue.empty()) {
+        const auto [distance, current] = queue.top();
+        queue.pop();
+        if (distance > dist[current]) {
             continue;
         }
 
-        if (current == faceId) {
-            costC = cost * cost * kPi;
-            break;
-        }
-
-        const Face *f = mesh.face(current);
-        for (auto he_it = f->he_begin(); he_it != f->he_end(); ++he_it) {
-            const Face *neighbor = he_it->rev()->face();
-            if (neighbor->isHole()) {
+        const Face *face = mesh.face(current);
+        for (auto he = face->he_begin(); he != face->he_end(); ++he) {
+            const Face *neighbor = he->rev()->face();
+            const int next = neighbor->index();
+            if (neighbor->isHole() || faceLabels[next] != chartId) {
                 continue;
             }
 
-            const auto next = static_cast<uint32_t>(neighbor->index());
-            if (next != faceId && faceLabels[next] != chartId) {
-                continue;
-            }
-
-            const Vec3 c0 = f->centroid();
-            const Vec3 c1 = neighbor->centroid();
-            const double newCost = cost + length(c1 - c0);
-
-            if (newCost < dist[next]) {
-                dist[next] = newCost;
-                que.emplace(newCost, next);
+            const double nextDistance = distance + length(samples[next].centroid - samples[current].centroid);
+            if (nextDistance < dist[next]) {
+                dist[next] = nextDistance;
+                queue.emplace(nextDistance, next);
             }
         }
     }
-
-    if (costC < 0.0) {
-        throw std::runtime_error("Candidate face is not reachable from the seed!");
-    }
-
-    // Boundary cost
-    const Face *f = mesh.face(faceId);
-    double l_inner = 0.0;
-    double l_outer = 0.0;
-    for (auto he_it = f->he_begin(); he_it != f->he_end(); ++he_it) {
-        const Face *neighbor = he_it->rev()->face();
-
-        const auto next = static_cast<uint32_t>(neighbor->index());
-        if (faceLabels[next] == chartId && !neighbor->isHole()) {
-            l_inner += he_it->length();
-        } else {
-            l_outer += he_it->length();
-        }
-    }
-    const double costP = l_outer / l_inner;
-
-    return { costF, costC, costP };
+    return dist;
 }
 
 }  // anonymous namespace
 
-std::vector<int> segmentDCharts(Mesh &mesh, int numSeeds, int maxIterations, double alpha, double beta, double gamma,
-                                double Fmax) {
+EigenVector_<int> segmentDCharts(Mesh &mesh, int numSeeds, int maxIterations, double alpha, double beta, double gamma,
+                                 double Fmax) {
     // 1. Select initial seeds
     const int numFaces = mesh.numFaces();
     std::vector<int> faceIds(numFaces);
@@ -186,6 +148,7 @@ std::vector<int> segmentDCharts(Mesh &mesh, int numSeeds, int maxIterations, dou
         const Face *f = mesh.face(i);
         samples[i].normal = f->normal();
         samples[i].area = f->area();
+        samples[i].centroid = f->centroid();
     }
 
     for (int i = 0; i < numSeeds; ++i) {
@@ -194,16 +157,47 @@ std::vector<int> segmentDCharts(Mesh &mesh, int numSeeds, int maxIterations, dou
 
     std::vector<int> faceLabels(numFaces, -1);
 
-    const auto enqueue = [&](const uint32_t chartId, const uint32_t faceId) {
+    const auto rebuildQueue = [&](int chartId) {
         auto &chart = charts[chartId];
-        const auto [costF, costC, costP] = computeCost(mesh, chart, samples, faceLabels, chartId, faceId);
-        const double cost = std::pow(costF, alpha) * std::pow(costC, beta) * std::pow(costP, gamma);
+        chart.que = {};
+        const auto dist = computeChartDistances(mesh, chartId, chart.seedFace, samples, faceLabels);
+        std::vector<bool> seen(numFaces, false);
 
-        if (costF >= Fmax) {
-            return;
+        for (const uint32_t memberId : chart.faceIds) {
+            const Face *member = mesh.face(memberId);
+            for (auto he = member->he_begin(); he != member->he_end(); ++he) {
+                const Face *candidate = he->rev()->face();
+                const int t = candidate->index();
+                if (candidate->isHole() || faceLabels[t] != -1 || seen[t]) {
+                    continue;
+                }
+                seen[t] = true;
+
+                const double fit = chart.proxy.fitError(samples[t].normal);
+                if (fit >= Fmax) {
+                    continue;
+                }
+
+                double distance = std::numeric_limits<double>::infinity();
+                double inner = 0.0;
+                double outer = 0.0;
+                for (auto edge = candidate->he_begin(); edge != candidate->he_end(); ++edge) {
+                    const Face *neighbor = edge->rev()->face();
+                    const int u = neighbor->index();
+                    if (!neighbor->isHole() && faceLabels[u] == chartId) {
+                        const double w = length(samples[t].centroid - samples[u].centroid);
+                        distance = std::min(distance, dist[u] + w);
+                        inner += edge->length();
+                    } else {
+                        outer += edge->length();
+                    }
+                }
+
+                const double key =
+                    std::pow(fit, alpha) * std::pow(kPi * distance * distance, beta) * std::pow(outer / inner, gamma);
+                chart.que.emplace(key, t);
+            }
         }
-
-        chart.que.emplace(cost, faceId);
     };
 
     // 2. Chart growing
@@ -221,18 +215,7 @@ std::vector<int> segmentDCharts(Mesh &mesh, int numSeeds, int maxIterations, dou
 
         // Enqueue neighboring faces
         for (int c = 0; c < numSeeds; ++c) {
-            auto &chart = charts[c];
-            const Face *f = mesh.face(chart.seedFace);
-            for (auto he_it = f->he_begin(); he_it != f->he_end(); ++he_it) {
-                const Face *neightbor = he_it->rev()->face();
-                if (neightbor->isHole() || faceLabels[neightbor->index()] != -1) {
-                    continue;
-                }
-
-                // Compute the cost for (chart, faceId)
-                const auto next = static_cast<uint32_t>(neightbor->index());
-                enqueue(c, next);
-            }
+            rebuildQueue(c);
         }
 
         while (true) {
@@ -274,32 +257,7 @@ std::vector<int> segmentDCharts(Mesh &mesh, int numSeeds, int maxIterations, dou
             faceLabels[faceId] = bestChart;
             chart.faceIds.push_back(faceId);
             chart.area += samples[faceId].area;
-            chart.que = {};
-
-            for (const uint32_t memberId : chart.faceIds) {
-                const Face *f = mesh.face(memberId);
-                for (auto he_it = f->he_begin(); he_it != f->he_end(); ++he_it) {
-                    const Face *neighbor = he_it->rev()->face();
-                    const int candId = neighbor->index();
-
-                    if (neighbor->isHole() || faceLabels[candId] != -1) {
-                        continue;
-                    }
-
-                    enqueue(bestChart, candId);
-                }
-            }
-
-            const Face *f = mesh.face(faceId);
-            for (auto he_it = f->he_begin(); he_it != f->he_end(); ++he_it) {
-                const Face *neighbor = he_it->rev()->face();
-                if (neighbor->isHole() || faceLabels[neighbor->index()] != -1) {
-                    continue;
-                }
-
-                const auto next = static_cast<uint32_t>(neighbor->index());
-                enqueue(bestChart, next);
-            }
+            rebuildQueue(bestChart);
         }
 
         // Update the proxy and the seed
@@ -373,7 +331,7 @@ std::vector<int> segmentDCharts(Mesh &mesh, int numSeeds, int maxIterations, dou
         }
     }
 
-    return faceLabels;
+    return Eigen::Map<EigenVector_<int>>(faceLabels.data(), faceLabels.size());
 }
 
 }  // namespace tinymesh

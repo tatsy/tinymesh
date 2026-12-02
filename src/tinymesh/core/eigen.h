@@ -21,10 +21,17 @@ using EigenVector2 = Eigen::Matrix<FloatType, 2, 1>;
 using EigenVector3 = Eigen::Matrix<FloatType, 3, 1>;
 using EigenVector4 = Eigen::Matrix<FloatType, 4, 1>;
 using EigenVector = Eigen::Matrix<FloatType, Eigen::Dynamic, 1>;
+
+template <typename T>
+using EigenVector_ = Eigen::Matrix<T, Eigen::Dynamic, 1>;
+
 using EigenMatrix2 = Eigen::Matrix<FloatType, 2, 2>;
 using EigenMatrix3 = Eigen::Matrix<FloatType, 3, 3>;
 using EigenMatrix4 = Eigen::Matrix<FloatType, 4, 4>;
 using EigenMatrix = Eigen::Matrix<FloatType, Eigen::Dynamic, Eigen::Dynamic>;
+
+template <typename T>
+using EigenMatrix_ = Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>;
 
 using EigenTriplet = Eigen::Triplet<FloatType, IndexType>;
 using EigenSparseVector = Eigen::SparseVector<FloatType>;

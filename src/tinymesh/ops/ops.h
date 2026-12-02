@@ -72,8 +72,8 @@ TINYMESH_API std::tuple<EigenMatrix, EigenVector> getFeatureLineFieldWithFlags(c
 /**
  * Mesh segmentation by D-Charts [Julius et al. 2005]
  */
-TINYMESH_API std::vector<int> segmentDCharts(Mesh &mesh, int numSeeds, int maxIterations = 20, double alpha = 1.0,
-                                             double beta = 0.7, double gamma = 0.5, double Fmax = 1.0);
+TINYMESH_API EigenVector_<int> segmentDCharts(Mesh &mesh, int numSeeds, int maxIterations = 20, double alpha = 1.0,
+                                              double beta = 0.7, double gamma = 0.5, double Fmax = 0.2);
 
 }  // namespace tinymesh
 
