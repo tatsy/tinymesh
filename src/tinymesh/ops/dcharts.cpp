@@ -115,6 +115,40 @@ std::vector<double> computeChartDistances(const Mesh &mesh, int chartId, uint32_
     return dist;
 }
 
+int chooseNewSeed(Mesh &mesh, std::span<const FaceSample> samples, std::span<const uint32_t> faceIds,
+                  const DChartProxy &proxy) {
+    Vec3 centroid = Vec3(0.0, 0.0, 0.0);
+    double sumArea = 0.0;
+    for (const uint32_t faceId : faceIds) {
+        centroid += samples[faceId].area * mesh.face(faceId)->centroid();
+        sumArea += samples[faceId].area;
+    }
+    centroid /= sumArea;
+
+    std::vector<std::tuple<double, double, uint32_t>> candidates;
+    for (const uint32_t faceId : faceIds) {
+        const double cost = proxy.fitError(samples[faceId].normal);
+        const Vec3 delta = mesh.face(faceId)->centroid() - centroid;
+        candidates.emplace_back(cost, length(delta), faceId);
+    }
+
+    std::sort(candidates.begin(), candidates.end());
+    const int numCands = std::min(10, static_cast<int>(candidates.size()));
+
+    double bestDist = std::numeric_limits<double>::max();
+    int bestFaceId = -1;
+    for (int i = 0; i < numCands; ++i) {
+        const double dist = std::get<1>(candidates[i]);
+        const uint32_t faceId = std::get<2>(candidates[i]);
+        if (dist < bestDist) {
+            bestDist = dist;
+            bestFaceId = faceId;
+        }
+    }
+
+    return bestFaceId;
+}
+
 }  // anonymous namespace
 
 EigenVector_<int> segmentDCharts(Mesh &mesh, int numSeeds, int maxIterations, double alpha, double beta, double gamma,
@@ -157,8 +191,7 @@ EigenVector_<int> segmentDCharts(Mesh &mesh, int numSeeds, int maxIterations, do
 
     std::vector<int> faceLabels(numFaces, -1);
 
-    const auto rebuildQueue = [&](int chartId) {
-        auto &chart = charts[chartId];
+    const auto rebuildQueue = [&](int chartId, DChartState &chart) {
         chart.que = {};
         const auto dist = computeChartDistances(mesh, chartId, chart.seedFace, samples, faceLabels);
         std::vector<bool> seen(numFaces, false);
@@ -215,7 +248,7 @@ EigenVector_<int> segmentDCharts(Mesh &mesh, int numSeeds, int maxIterations, do
 
         // Enqueue neighboring faces
         for (int c = 0; c < numSeeds; ++c) {
-            rebuildQueue(c);
+            rebuildQueue(c, charts[c]);
         }
 
         while (true) {
@@ -257,7 +290,7 @@ EigenVector_<int> segmentDCharts(Mesh &mesh, int numSeeds, int maxIterations, do
             faceLabels[faceId] = bestChart;
             chart.faceIds.push_back(faceId);
             chart.area += samples[faceId].area;
-            rebuildQueue(bestChart);
+            rebuildQueue(bestChart, charts[bestChart]);
         }
 
         // Update the proxy and the seed
@@ -266,44 +299,42 @@ EigenVector_<int> segmentDCharts(Mesh &mesh, int numSeeds, int maxIterations, do
             auto &chart = charts[c];
             chart.proxy = fitProxy(samples, chart.faceIds);
 
-            // Compute the chart center
-            Vec3 centroid = Vec3(0.0, 0.0, 0.0);
-            double sumArea = 0.0;
-            for (const uint32_t faceId : chart.faceIds) {
-                centroid += samples[faceId].area * mesh.face(faceId)->centroid();
-                sumArea += samples[faceId].area;
-            }
-            centroid /= sumArea;
-
-            std::vector<std::tuple<double, double, uint32_t>> candidates;
-            for (const uint32_t faceId : chart.faceIds) {
-                const double cost = chart.proxy.fitError(samples[faceId].normal);
-                const Vec3 delta = mesh.face(faceId)->centroid() - centroid;
-                candidates.emplace_back(cost, length(delta), faceId);
-            }
-
-            std::sort(candidates.begin(), candidates.end());
-            const int numCands = std::min(10, static_cast<int>(candidates.size()));
-
-            double bestDist = std::numeric_limits<double>::max();
-            int bestFaceId = -1;
-            for (int i = 0; i < numCands; ++i) {
-                const double dist = std::get<1>(candidates[i]);
-                const uint32_t faceId = std::get<2>(candidates[i]);
-                if (dist < bestDist) {
-                    bestDist = dist;
-                    bestFaceId = faceId;
-                }
-            }
-
-            chart.seedFace = bestFaceId;
+            // Compute the new seed face
+            chart.seedFace = chooseNewSeed(mesh, samples, chart.faceIds, chart.proxy);
         }
     }
 
+    // Check the count of unassigned faces
+    int unassignedCount = 0;
+    std::vector<int> assignedCounts(numSeeds, 0);
+    for (int i = 0; i < numFaces; ++i) {
+        if (mesh.face(i)->isHole()) {
+            continue;
+        }
+        if (faceLabels[i] == -1) {
+            unassignedCount++;
+        } else {
+            assignedCounts[faceLabels[i]]++;
+        }
+    }
+
+    const double avgChartSize = static_cast<double>(numFaces - unassignedCount) / numSeeds;
+    Info("D-Chart: {} charts (avg size: {:.2f}), {} faces remain unassigned after {} iterations", numSeeds,
+         avgChartSize, unassignedCount, maxIterations);
+
     // 3. Fill holes
+    const auto addFace = [&](int chartId, DChartState &chart, uint32_t faceId) {
+        faceLabels[faceId] = chartId;
+        chart.faceIds.push_back(faceId);
+        chart.area += samples[faceId].area;
+        rebuildQueue(chartId, chart);
+    };
+
     int numCharts = numSeeds;
     for (int i = 0; i < numFaces; ++i) {
         if (faceLabels[i] == -1 && !mesh.face(i)->isHole()) {
+            // Initial assignment
+            int count = 0;
             std::queue<int> que;
             que.push(i);
             while (!que.empty()) {
@@ -315,6 +346,7 @@ EigenVector_<int> segmentDCharts(Mesh &mesh, int numSeeds, int maxIterations, do
                 }
 
                 faceLabels[current] = numCharts;
+                count++;
 
                 const Face *f = mesh.face(current);
                 for (auto he_it = f->he_begin(); he_it != f->he_end(); ++he_it) {
@@ -327,6 +359,39 @@ EigenVector_<int> segmentDCharts(Mesh &mesh, int numSeeds, int maxIterations, do
                 }
             }
 
+            // Construct a chart from the seed if the size is large enough
+            if (count > 0.5 * avgChartSize) {
+                // Fit the proxy
+                std::vector<uint32_t> faceIds;
+                for (int j = 0; j < numFaces; ++j) {
+                    if (faceLabels[j] == numCharts) {
+                        faceIds.push_back(j);
+                    }
+                }
+
+                const auto proxy = fitProxy(samples, faceIds);
+                const int newSeed = chooseNewSeed(mesh, samples, faceIds, proxy);
+
+                // Chart growing
+                DChartState chart;
+                chart.proxy = proxy;
+                chart.seedFace = newSeed;
+
+                // Release the temporal assignment
+                for (const uint32_t faceId : faceIds) {
+                    faceLabels[faceId] = -1;
+                }
+
+                addFace(numCharts, chart, chart.seedFace);
+
+                while (!chart.que.empty()) {
+                    const auto next = static_cast<uint32_t>(chart.que.top().second);
+                    chart.que.pop();
+                    addFace(numCharts, chart, next);
+                }
+            }
+
+            // Increase the chart count
             numCharts++;
         }
     }
