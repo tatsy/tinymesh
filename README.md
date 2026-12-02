@@ -11,25 +11,40 @@
 
 Here is the list of modules and reference papers for that.
 
-* **Geometric properties**
-  * Principal curvatures [[Rusinkiewicz 2004]](https://ieeexplore.ieee.org/document/1335277)
-  * Heat kernel signatures [[Sun et al. 2009]](https://onlinelibrary.wiley.com/doi/10.1111/j.1467-8659.2009.01515.x)
-* **Smoothing**
-  * Laplacian smoothing
-  * Taubin smoothing [[Taubin 1995]](https://dl.acm.org/doi/10.1145/218380.218473)
-  * Implicit fairing [[Desbrun 1999]](https://dl.acm.org/doi/10.1145/311535.311576)
-* **Denoising**
-  * Normal Gaussian filter [[Ohtake et al. 2001]](https://www.semanticscholar.org/paper/Mesh-Smoothing-by-Adaptive-and-Anisotropic-Gaussian-Ohtake-Belyaev/19b431c843f4b37d2218e7efcd8f64b6ff589c1f)
-  * Normal bilateral filter [[Zheng et al. 2011]](https://ieeexplore.ieee.org/document/5674028)
-  * L0 mesh smoothing [[He and Schaefer 2013]](https://dl.acm.org/doi/10.1145/2461912.2461965)
-* **Remeshing**
-  * Uniform triangulation [[Hoppe 1996]](https://dl.acm.org/doi/10.1145/237170.237216)
-* **Simplification**
-  * Quadric error metrics (QEM) [[Garland and Heckbert 1997]](https://dl.acm.org/doi/10.1145/258734.258849)
-* **Hole filling**
-  * Min-area hole filling [[Barequet and Sharir 1995]](https://www.sciencedirect.com/science/article/pii/016783969400011G?via%3Dihub)
-  * Min-dihedral angle [[Liepa 2003]](http://diglib.eg.org/handle/10.2312/SGP.SGP03.200-206)
-  * Advancing front [[Zhao et al. 2007]](https://link.springer.com/article/10.1007/s00371-007-0167-y)
+### Geometric properties
+
+- Principal curvatures [[Rusinkiewicz 2004]](https://ieeexplore.ieee.org/document/1335277)
+- Heat kernel signatures [[Sun et al. 2009]](https://onlinelibrary.wiley.com/doi/10.1111/j.1467-8659.2009.01515.x)
+
+### Smoothing
+
+- Laplacian smoothing
+- Taubin smoothing [[Taubin 1995]](https://dl.acm.org/doi/10.1145/218380.218473)
+- Implicit fairing [[Desbrun 1999]](https://dl.acm.org/doi/10.1145/311535.311576)
+
+### Denoising
+
+- Normal Gaussian filter [[Ohtake et al. 2001]](https://www.semanticscholar.org/paper/Mesh-Smoothing-by-Adaptive-and-Anisotropic-Gaussian-Ohtake-Belyaev/19b431c843f4b37d2218e7efcd8f64b6ff589c1f)
+- Normal bilateral filter [[Zheng et al. 2011]](https://ieeexplore.ieee.org/document/5674028)
+- L0 mesh smoothing [[He and Schaefer 2013]](https://dl.acm.org/doi/10.1145/2461912.2461965)
+
+### Remeshing
+
+- Uniform triangulation [[Hoppe 1996]](https://dl.acm.org/doi/10.1145/237170.237216)
+
+### Simplification
+
+- Quadric error metrics (QEM) [[Garland and Heckbert 1997]](https://dl.acm.org/doi/10.1145/258734.258849)
+
+### Hole filling
+
+- Min-area hole filling [[Barequet and Sharir 1995]](https://www.sciencedirect.com/science/article/pii/016783969400011G?via%3Dihub)
+- Min-dihedral angle [[Liepa 2003]](http://diglib.eg.org/handle/10.2312/SGP.SGP03.200-206)
+- Advancing front [[Zhao et al. 2007]](https://link.springer.com/article/10.1007/s00371-007-0167-y)
+
+### Segmentation
+
+- D-Charts [[Julius et al. 2005]](https://onlinelibrary.wiley.com/doi/full/10.1111/j.1467-8659.2005.00883.x)
 
 ## Install
 
@@ -102,7 +117,6 @@ uv run --group examples jupyter lab examples/python
   </tr>
 </table>
 
-
 ### Simplification
 
 <table>
@@ -112,9 +126,9 @@ uv run --group examples jupyter lab examples/python
     <td width="30%">Simplify (10000 faces)</td>
   </tr>
   <tr>
-    <td width="30%"><img src="figures/dragon_before.png" width="100%"/></td>
-    <td width="30%"><img src="figures/dragon_simplify_50000.png" width="100%"/></td>
-    <td width="30%"><img src="figures/dragon_simplify_10000.png" width="100%"/></td>
+    <td><img src="figures/dragon_before.png" width="100%"/></td>
+    <td><img src="figures/dragon_simplify_50000.png" width="100%"/></td>
+    <td><img src="figures/dragon_simplify_10000.png" width="100%"/></td>
   </tr>
 </table>
 
@@ -127,9 +141,9 @@ uv run --group examples jupyter lab examples/python
     <td width="30%">Denoise</td>
   </tr>
   <tr>
-    <td width="30%"><img src="figures/fandisk_before.png" width="100%"/></td>
-    <td width="30%"><img src="figures/fandisk_noise.png" width="100%"/></td>
-    <td width="30%"><img src="figures/fandisk_denoise_l0.png" width="100%"/></td>
+    <td><img src="figures/fandisk_before.png" width="100%"/></td>
+    <td><img src="figures/fandisk_noise.png" width="100%"/></td>
+    <td><img src="figures/fandisk_denoise_l0.png" width="100%"/></td>
   </tr>
 </table>
 
@@ -142,9 +156,9 @@ uv run --group examples jupyter lab examples/python
     <td width="30%">Hole filled (advancing front)</td>
   </tr>
   <tr>
-    <td width="30%"><img src="figures/bunny_holes.png" width="100%"/></td>
-    <td width="30%"><img src="figures/bunny_hole_fill_min_dihedral.png" width="100%"/></td>
-    <td width="30%"><img src="figures/bunny_hole_fill_adv_front.png" width="100%"/></td>
+    <td><img src="figures/bunny_holes.png" width="100%"/></td>
+    <td><img src="figures/bunny_hole_fill_min_dihedral.png" width="100%"/></td>
+    <td><img src="figures/bunny_hole_fill_adv_front.png" width="100%"/></td>
   </tr>
 </table>
 
