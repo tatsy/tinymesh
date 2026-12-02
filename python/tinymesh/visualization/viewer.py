@@ -3,11 +3,11 @@ import matplotlib.pyplot as plt
 from matplotlib.collections import PolyCollection
 
 
-def normalize(x):
+def normalize(x: np.ndarray) -> np.ndarray:
     return x / np.linalg.norm(x)
 
 
-def frustum(left, right, bottom, top, znear, zfar):
+def frustum(left: float, right: float, bottom: float, top: float, znear: float, zfar: float) -> np.ndarray:
     M = np.zeros((4, 4))
     M[0, 0] = +2.0 * znear / (right - left)
     M[1, 1] = +2.0 * znear / (top - bottom)
@@ -24,7 +24,7 @@ class Viewer:
         self.width = width
         self.height = height
         self.aspect = width / height
-        self.dpi = 100
+        self.dpi = dpi
         self.set_identity()
 
     def set_identity(self):
@@ -83,7 +83,15 @@ class Viewer:
         self.M = self.M @ M
 
     def visualization(
-        self, verts, faces, colors=None, wireframe=False, shade=True, title='', save=False, filename='output.png'
+        self,
+        verts,
+        faces,
+        colors=None,
+        wireframe=False,
+        shade=True,
+        title='',
+        save=False,
+        filename='output.png',
     ):
         V = verts.copy()
         F = faces.copy()

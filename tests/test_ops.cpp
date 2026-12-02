@@ -93,3 +93,15 @@ static std::vector<std::string> filenames = {
 };
 
 INSTANTIATE_TEST_SUITE_P(, MeshOpsTest, ::testing::ValuesIn(filenames));
+
+TEST(DChartsTest, FittingThresholdControlsGrowthAcrossRightAngle) {
+    Mesh mesh({ Vec3(0., 0., 0.), Vec3(1., 0., 0.), Vec3(0., 1., 0.), Vec3(0., 0., 1.) }, { 0, 1, 2, 1, 0, 3 });
+
+    const auto split = segmentDCharts(mesh, 1, 1, 1., 0.7, 0.5, 0.2);
+    const auto joined = segmentDCharts(mesh, 1, 1, 1., 0.7, 0.5, 1.1);
+
+    ASSERT_EQ(split.size(), mesh.numFaces());
+    ASSERT_EQ(joined.size(), mesh.numFaces());
+    EXPECT_NE(split[0], split[1]);
+    EXPECT_EQ(joined[0], joined[1]);
+}

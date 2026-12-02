@@ -227,6 +227,13 @@ PYBIND11_MODULE(_core, m) {
           py::arg("n_trials") = 10, py::arg("verbose") = false);
 
     /*
+     * Segmentation 
+     */
+    m.def("segment_dcharts", &segmentDCharts, "Mesh segmentation by D-Charts", py::arg("mesh"), py::arg("num_seeds"),
+          py::arg("maxiters") = 10, py::arg("alpha") = 1.0, py::arg("beta") = 0.7, py::arg("gamma") = 0.5,
+          py::arg("f_max") = 1.0);
+
+    /*
      * Hole filling 
      */
     m.def("hole_fill_min_dihedral", &holeFillMinDihedral, "Minimum dihedral angle hole filling", py::arg("mesh"),

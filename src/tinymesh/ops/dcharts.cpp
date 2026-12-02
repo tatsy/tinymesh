@@ -98,7 +98,7 @@ std::tuple<double, double, double> computeCost(Mesh &mesh, const DChartState &ch
         const auto [cost, current] = que.top();
         que.pop();
 
-        if (cost >= dist[current]) {
+        if (cost > dist[current]) {
             continue;
         }
 
@@ -155,8 +155,8 @@ std::tuple<double, double, double> computeCost(Mesh &mesh, const DChartState &ch
 
 }  // anonymous namespace
 
-std::vector<int> meshSegmentDCharts(Mesh &mesh, int numSeeds, int maxIterations, double alpha, double beta,
-                                    double gamma, double Fmax) {
+std::vector<int> segmentDCharts(Mesh &mesh, int numSeeds, int maxIterations, double alpha, double beta, double gamma,
+                                double Fmax) {
     // 1. Select initial seeds
     const int numFaces = mesh.numFaces();
     std::vector<int> faceIds(numFaces);
