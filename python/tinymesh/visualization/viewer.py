@@ -20,7 +20,7 @@ def frustum(left: float, right: float, bottom: float, top: float, znear: float, 
 
 
 class Viewer:
-    def __init__(self, width=500, height=500, dpi=100):
+    def __init__(self, width: int = 500, height: int = 500, dpi: int = 100):
         self.width = width
         self.height = height
         self.aspect = width / height
@@ -32,13 +32,24 @@ class Viewer:
         self.V = np.eye(4)
         self.P = np.eye(4)
 
-    def perspective(self, fovy, aspect, znear, zfar):
+    def perspective(self, fovy: float, aspect: float, znear: float, zfar: float):
         h = np.tan(0.5 * np.radians(fovy)) * znear
         w = h * aspect
         P = frustum(-w, w, -h, h, znear, zfar)
         self.P = self.P @ P
 
-    def lookat(self, ex, ey, ez, cx, cy, cz, ux, uy, uz):
+    def lookat(
+        self,
+        ex: float,
+        ey: float,
+        ez: float,
+        cx: float,
+        cy: float,
+        cz: float,
+        ux: float,
+        uy: float,
+        uz: float,
+    ):
         e = np.array((ex, ey, ez))
         c = np.array((cx, cy, cz))
         u = np.array((ux, uy, uz))
@@ -54,7 +65,7 @@ class Viewer:
         V = rot @ tran
         self.V = self.V @ V
 
-    def translate(self, x, y, z):
+    def translate(self, x: float, y: float, z: float):
         M = np.array(
             [
                 [1.0, 0.0, 0.0, x],
@@ -65,7 +76,7 @@ class Viewer:
         )
         self.M = self.M @ M
 
-    def rotate(self, theta, wx, wy, wz):
+    def rotate(self, theta: float, wx: float, wy: float, wz: float):
         rad = np.radians(theta)
         st = np.sin(rad)
         ct = np.cos(rad)
@@ -84,14 +95,15 @@ class Viewer:
 
     def visualization(
         self,
-        verts,
-        faces,
-        colors=None,
-        wireframe=False,
-        shade=True,
-        title='',
-        save=False,
-        filename='output.png',
+        verts: np.ndarray,
+        faces: np.ndarray,
+        *,
+        colors: np.ndarray | None = None,
+        wireframe: bool = False,
+        shade: bool = True,
+        title: str = '',
+        save: bool = False,
+        filename: str = 'output.png',
     ):
         V = verts.copy()
         F = faces.copy()
