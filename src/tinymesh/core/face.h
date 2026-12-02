@@ -56,6 +56,7 @@ public:
         return index_;
     }
 
+    Vec3 centroid() const;
     Vec3 normal() const;
     double area() const;
     int numCorners() const;

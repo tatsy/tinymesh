@@ -69,6 +69,12 @@ TINYMESH_API EigenMatrix getFeatureLineField(const Mesh &mesh, bool smoothTensor
 TINYMESH_API std::tuple<EigenMatrix, EigenVector> getFeatureLineFieldWithFlags(const Mesh &mesh,
                                                                                bool smoothTensors = false);
 
+/**
+ * Mesh segmentation by D-Charts [Julius et al. 2005]
+ */
+TINYMESH_API std::vector<int> meshSegmentDCharts(Mesh &mesh, int numSeeds, int maxIterations = 20, double alpha = 1.0,
+                                                 double beta = 0.7, double gamma = 0.5, double Fmax = 1.0);
+
 }  // namespace tinymesh
 
 #endif  // TINYMESH_OPS_H

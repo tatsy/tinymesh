@@ -30,6 +30,21 @@ Triangle Face::toTriangle() const {
     return { vs[0], vs[1], vs[2] };
 }
 
+Vec3 Face::centroid() const {
+    Vec3 c(0.0);
+    int count = 0;
+    for (auto it = v_begin(); it != v_end(); ++it) {
+        c += it->pos();
+        count++;
+    }
+
+    if (count == 0) {
+        throw std::runtime_error("Face has no vertices!");
+    }
+
+    return c / static_cast<double>(count);
+}
+
 Vec3 Face::normal() const {
     std::vector<Vec3> vs;
     for (auto it = v_begin(); it != v_end(); ++it) {
