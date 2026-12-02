@@ -2,8 +2,10 @@
 
 #include <span>
 #include <queue>
-#include <tuple>
 #include <vector>
+#include <tuple>
+#include <limits>
+#include <numeric>
 #include <random>
 
 #include <Eigen/Eigenvalues>
@@ -331,7 +333,7 @@ EigenVector_<int> segmentDCharts(Mesh &mesh, int numSeeds, int maxIterations, do
     };
 
     int numCharts = numSeeds;
-    for (int i = 0; i < numFaces; ++i) {
+    for (int i = 0; i < numFaces;) {
         if (faceLabels[i] == -1 && !mesh.face(i)->isHole()) {
             // Initial assignment
             int count = 0;
@@ -393,6 +395,8 @@ EigenVector_<int> segmentDCharts(Mesh &mesh, int numSeeds, int maxIterations, do
 
             // Increase the chart count
             numCharts++;
+        } else {
+            ++i;
         }
     }
 
