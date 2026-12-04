@@ -117,12 +117,11 @@ std::vector<double> computeChartDistances(const Mesh &mesh, int chartId, uint32_
     return dist;
 }
 
-int chooseNewSeed(Mesh &mesh, std::span<const FaceSample> samples, std::span<const uint32_t> faceIds,
-                  const DChartProxy &proxy) {
+int chooseNewSeed(std::span<const FaceSample> samples, std::span<const uint32_t> faceIds, const DChartProxy &proxy) {
     Vec3 centroid = Vec3(0.0, 0.0, 0.0);
     double sumArea = 0.0;
     for (const uint32_t faceId : faceIds) {
-        centroid += samples[faceId].area * mesh.face(faceId)->centroid();
+        centroid += samples[faceId].area * samples[faceId].centroid;
         sumArea += samples[faceId].area;
     }
     centroid /= sumArea;
@@ -130,12 +129,12 @@ int chooseNewSeed(Mesh &mesh, std::span<const FaceSample> samples, std::span<con
     std::vector<std::tuple<double, double, uint32_t>> candidates;
     for (const uint32_t faceId : faceIds) {
         const double cost = proxy.fitError(samples[faceId].normal);
-        const Vec3 delta = mesh.face(faceId)->centroid() - centroid;
+        const Vec3 delta = samples[faceId].centroid - centroid;
         candidates.emplace_back(cost, length(delta), faceId);
     }
 
-    std::sort(candidates.begin(), candidates.end());
     const int numCands = std::min(10, static_cast<int>(candidates.size()));
+    std::partial_sort(candidates.begin(), candidates.begin() + numCands, candidates.end());
 
     double bestDist = std::numeric_limits<double>::max();
     int bestFaceId = -1;
@@ -302,7 +301,7 @@ EigenVector_<int> segmentDCharts(Mesh &mesh, int numSeeds, int maxIterations, do
             chart.proxy = fitProxy(samples, chart.faceIds);
 
             // Compute the new seed face
-            chart.seedFace = chooseNewSeed(mesh, samples, chart.faceIds, chart.proxy);
+            chart.seedFace = chooseNewSeed(samples, chart.faceIds, chart.proxy);
         }
     }
 
@@ -372,7 +371,7 @@ EigenVector_<int> segmentDCharts(Mesh &mesh, int numSeeds, int maxIterations, do
                 }
 
                 const auto proxy = fitProxy(samples, faceIds);
-                const int newSeed = chooseNewSeed(mesh, samples, faceIds, proxy);
+                const int newSeed = chooseNewSeed(samples, faceIds, proxy);
 
                 // Chart growing
                 DChartState chart;

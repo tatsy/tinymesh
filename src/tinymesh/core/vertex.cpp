@@ -243,12 +243,9 @@ Vertex::VertexIterator &Vertex::VertexIterator::operator++() {
 }
 
 Vertex::VertexIterator Vertex::VertexIterator::operator++(int) {
-    Halfedge *tmp = iter_;
-    iter_ = iter_->rev()->next();
-    if (iter_ == halfedge_) {
-        iter_ = nullptr;
-    }
-    return Vertex::VertexIterator(tmp);
+    auto old = *this;
+    ++(*this);
+    return old;
 }
 
 // ----------
@@ -285,12 +282,9 @@ Vertex::ConstVertexIterator &Vertex::ConstVertexIterator::operator++() {
 }
 
 Vertex::ConstVertexIterator Vertex::ConstVertexIterator::operator++(int) {
-    Halfedge *tmp = iter_;
-    iter_ = iter_->rev()->next();
-    if (iter_ == halfedge_) {
-        iter_ = nullptr;
-    }
-    return Vertex::ConstVertexIterator(tmp);
+    auto old = *this;
+    ++(*this);
+    return old;
 }
 
 // ----------
@@ -327,12 +321,9 @@ Vertex::HalfedgeIterator &Vertex::HalfedgeIterator::operator++() {
 }
 
 Vertex::HalfedgeIterator Vertex::HalfedgeIterator::operator++(int) {
-    Halfedge *tmp = iter_;
-    iter_ = iter_->rev()->next();
-    if (iter_ == halfedge_) {
-        iter_ = nullptr;
-    }
-    return Vertex::HalfedgeIterator(tmp);
+    auto old = *this;
+    ++(*this);
+    return old;
 }
 
 // ----------
@@ -369,12 +360,9 @@ Vertex::ConstHalfedgeIterator &Vertex::ConstHalfedgeIterator::operator++() {
 }
 
 Vertex::ConstHalfedgeIterator Vertex::ConstHalfedgeIterator::operator++(int) {
-    Halfedge *tmp = iter_;
-    iter_ = iter_->rev()->next();
-    if (iter_ == halfedge_) {
-        iter_ = nullptr;
-    }
-    return Vertex::ConstHalfedgeIterator(tmp);
+    auto old = *this;
+    ++(*this);
+    return old;
 }
 
 // ----------
@@ -411,12 +399,9 @@ Vertex::FaceIterator &Vertex::FaceIterator::operator++() {
 }
 
 Vertex::FaceIterator Vertex::FaceIterator::operator++(int) {
-    Halfedge *tmp = iter_;
-    iter_ = iter_->rev()->next();
-    if (iter_ == halfedge_) {
-        iter_ = nullptr;
-    }
-    return Vertex::FaceIterator(tmp);
+    auto old = *this;
+    ++(*this);
+    return old;
 }
 
 // ----------
@@ -453,12 +438,9 @@ Vertex::ConstFaceIterator &Vertex::ConstFaceIterator::operator++() {
 }
 
 Vertex::ConstFaceIterator Vertex::ConstFaceIterator::operator++(int) {
-    Halfedge *tmp = iter_;
-    iter_ = iter_->rev()->next();
-    if (iter_ == halfedge_) {
-        iter_ = nullptr;
-    }
-    return Vertex::ConstFaceIterator(tmp);
+    auto old = *this;
+    ++(*this);
+    return old;
 }
 
 }  // namespace tinymesh

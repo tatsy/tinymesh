@@ -95,9 +95,8 @@ void Mesh::construct(const std::vector<Vec3> &vertices, const std::vector<uint32
         }
 
         const Vec3 &pos = vertices[i];
-
-        if (uniqueVertices.count(pos) == 0) {
-            uniqueVertices[pos] = static_cast<uint32_t>(vertices_.size());
+        const auto [_, inserted] = uniqueVertices.try_emplace(pos, static_cast<uint32_t>(vertices_.size()));
+        if (inserted) {
             vertices_.push_back(std::make_shared<Vertex>(pos));
         }
         indices_.push_back(uniqueVertices[pos]);
@@ -106,7 +105,7 @@ void Mesh::construct(const std::vector<Vec3> &vertices, const std::vector<uint32
     construct();
 }
 
-Mesh Mesh::clone() {
+Mesh Mesh::clone() const {
     Mesh cloned;
     cloned.indices_ = indices_;
     cloned.vertices_.reserve(vertices_.size());
@@ -246,40 +245,36 @@ void Mesh::construct() {
     }
 
     // Setup halfedge structure
-    static const int ngon = 3;
+    static constexpr int N_GON = 3;
     std::unordered_map<IndexPair, Halfedge *, IndexPairHash> pairToHalfedge;
-    std::unordered_map<uint32_t, uint32_t> vertexDegree;
+    std::vector<uint32_t> vertexDegree;
     pairToHalfedge.reserve(indices_.size());
-    vertexDegree.reserve(vertices_.size());
-    for (int i = 0; i < (int)indices_.size(); i += ngon) {
+    vertexDegree.resize(vertices_.size());
+    for (int i = 0; i < (int)indices_.size(); i += N_GON) {
         // Check polygon duplication
-        for (int j = 0; j < ngon; j++) {
+        for (int j = 0; j < N_GON; j++) {
             const uint32_t a = indices_[i + j];
-            const uint32_t b = indices_[i + (j + 1) % ngon];
+            const uint32_t b = indices_[i + (j + 1) % N_GON];
 
-            if (pairToHalfedge.contains(IndexPair{ a, b })) {
-                if (pairToHalfedge.contains(IndexPair{ b, a })) {
-                    Error("Non-manifold edge #{}--#{}: more than two incident faces (face #{})", a, b, i / ngon);
+            if (pairToHalfedge.contains({ a, b })) {
+                if (pairToHalfedge.contains({ b, a })) {
+                    Error("Non-manifold edge #{}--#{}: more than two incident faces (face #{})", a, b, i / N_GON);
                 }
 
-                Error("Inconsistent winding or duplicated face at edge #{}--#{} (face #{})", a, b, i / ngon);
+                Error("Inconsistent winding or duplicated face at edge #{}--#{} (face #{})", a, b, i / N_GON);
             }
         }
 
         // Traverse face vertices
         auto face = new Face();
-        std::vector<Halfedge *> faceHalfedges;
-        for (int j = 0; j < ngon; j++) {
+        std::array<Halfedge *, N_GON> faceHalfedges;
+        for (int j = 0; j < N_GON; j++) {
             // Count up #faces around each vertex
             const uint32_t a = indices_[i + j];
-            if (vertexDegree.find(a) == vertexDegree.end()) {
-                vertexDegree[a] = 1;
-            } else {
-                vertexDegree[a] += 1;
-            }
+            vertexDegree[a] += 1;
 
             // Check duplicated halfedges
-            const uint32_t b = indices_[i + (j + 1) % ngon];
+            const uint32_t b = indices_[i + (j + 1) % N_GON];
             IndexPair ab(a, b);
             if (pairToHalfedge.find(ab) != pairToHalfedge.end()) {
                 Error("An edge with vertices #{} and #{} is duplicated\n", a, b);
@@ -294,7 +289,7 @@ void Mesh::construct() {
             he->face_ = face;
             face->halfedge_ = he;
 
-            faceHalfedges.push_back(he);
+            faceHalfedges[j] = he;
 
             // Set opposite halfedge if it exists.
             // Besides, add an edge if opposite halfedge is successfully paired.
@@ -311,8 +306,8 @@ void Mesh::construct() {
         addFace(face);
 
         // Set next halfedges
-        for (int j = 0; j < ngon; j++) {
-            const int k = (j + 1) % ngon;
+        for (int j = 0; j < N_GON; j++) {
+            const int k = (j + 1) % N_GON;
             faceHalfedges[j]->next_ = faceHalfedges[k];
         }
     }

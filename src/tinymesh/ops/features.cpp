@@ -173,24 +173,24 @@ void getCurvatureTensors(const Mesh &mesh, std::vector<EigenMatrix2> &tensors, s
     }
 
     // Compute per-triangle tensors
-    const int Nf = (int)mesh.numFaces();
+    const size_t Nf = mesh.numFaces();
     std::vector<EigenMatrix2> faceTensors(Nf);
     std::vector<LocalFrame> faceFrames(Nf);
-    for (int i = 0; i < Nf; i++) {
-        Face *f = mesh.face(i);
+    for (size_t i = 0; i < Nf; i++) {
+        const Face *f = mesh.face(i);
         if (f->isHole()) {
             continue;
         }
 
-        std::vector<Vertex *> vertices;
+        std::vector<const Vertex *> vertices;
         for (auto it = f->v_begin(); it != f->v_end(); ++it) {
             vertices.push_back(it.ptr());
         }
         Assertion(vertices.size() == 3, "Non-triangle face detected!");
 
-        Vertex *v0 = vertices[0];
-        Vertex *v1 = vertices[1];
-        Vertex *v2 = vertices[2];
+        const Vertex *v0 = vertices[0];
+        const Vertex *v1 = vertices[1];
+        const Vertex *v2 = vertices[2];
         std::array<Vec3, 3> ps = {
             v0->pos(),
             v1->pos(),
@@ -242,8 +242,8 @@ void getCurvatureTensors(const Mesh &mesh, std::vector<EigenMatrix2> &tensors, s
     frames.clear();
     tensors.resize(mesh.numVertices());
     frames.resize(mesh.numVertices());
-    for (int i = 0; i < mesh.numVertices(); i++) {
-        Vertex *vertex = mesh.vertex(i);
+    for (size_t i = 0; i < mesh.numVertices(); i++) {
+        const Vertex *vertex = mesh.vertex(i);
         const Vec3 np = normals[i];
         Vec3 up;
         if (std::abs(np.x()) > std::abs(np.z())) {
@@ -340,24 +340,24 @@ getPrincipalCurvaturesWithDerivatives(const Mesh &mesh, bool smoothTensors) {
     getPrincipalCurvaturesFromTensors(ks_max, ks_min, ts_max, ts_min, tensors, frames);
 
     // Computer per-face curvature derivative tensors
-    const int Nf = (int)mesh.numFaces();
+    const size_t Nf = mesh.numFaces();
     std::vector<EigenVector4> faceTensors(Nf);
     std::vector<LocalFrame> faceFrames(Nf);
-    for (int i = 0; i < Nf; i++) {
-        Face *f = mesh.face(i);
+    for (size_t i = 0; i < Nf; i++) {
+        const Face *f = mesh.face(i);
         if (f->isHole()) {
             continue;
         }
 
-        std::vector<Vertex *> vertices;
+        std::vector<const Vertex *> vertices;
         for (auto it = f->v_begin(); it != f->v_end(); ++it) {
             vertices.push_back(it.ptr());
         }
         Assertion(vertices.size() == 3, "Non-triangle face detected!");
 
-        Vertex *v0 = vertices[0];
-        Vertex *v1 = vertices[1];
-        Vertex *v2 = vertices[2];
+        const Vertex *v0 = vertices[0];
+        const Vertex *v1 = vertices[1];
+        const Vertex *v2 = vertices[2];
         std::array<Vec3, 3> ps = {
             v0->pos(),
             v1->pos(),
@@ -425,10 +425,8 @@ getPrincipalCurvaturesWithDerivatives(const Mesh &mesh, bool smoothTensors) {
     std::vector<double> es_max(mesh.numVertices(), 0.0);
     std::vector<double> es_min(mesh.numVertices(), 0.0);
     for (size_t i = 0; i < mesh.numVertices(); i++) {
-        Vertex *vertex = mesh.vertex(i);
-        const Vec3 &up = std::get<0>(frames[i]);
-        const Vec3 &vp = std::get<1>(frames[i]);
-        const Vec3 &np = std::get<2>(frames[i]);
+        const Vertex *vertex = mesh.vertex(i);
+        const auto &[up, vp, np] = frames[i];
 
         EigenVector4 M = EigenVector4::Zero();
         double sumWgt = 0.0;
@@ -496,7 +494,7 @@ EigenMatrix getFeatureLineField(const Mesh &mesh, bool smoothTensors) {
 
 std::tuple<EigenMatrix, EigenVector> getFeatureLineFieldWithFlags(const Mesh &mesh, bool smoothTensors) {
     const auto cuv = getPrincipalCurvaturesWithDerivatives(mesh, smoothTensors);
-    const auto [kv_max, kv_min, ev_max, ev_min, tv_max, tv_min] = cuv;
+    const auto &[kv_max, kv_min, ev_max, ev_min, tv_max, tv_min] = cuv;
 
     const int NONE = 0;
     const int VALLEY = 1;
@@ -721,13 +719,6 @@ std::tuple<EigenMatrix, EigenVector> getFeatureLineFieldWithFlags(const Mesh &me
         LL.setFromTriplets(tripNonRV.begin(), tripNonRV.end());
         EigenSparseMatrix SS(countNonRV, countRV);
         SS.setFromTriplets(tripRV.begin(), tripRV.end());
-
-        EigenMatrix bbNonRV(countNonRV, 3);
-        bbNonRV.setZero();
-        for (auto it : uniqueNonRV) {
-            const Vec3 &v = rvDirections[it.first];
-            bbNonRV.row(it.second) << v.x(), v.y(), v.z();
-        }
 
         EigenMatrix xxRV(countRV, 3);
         xxRV.setZero();

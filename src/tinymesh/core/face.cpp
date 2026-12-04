@@ -192,12 +192,9 @@ Face::VertexIterator &Face::VertexIterator::operator++() {
 }
 
 Face::VertexIterator Face::VertexIterator::operator++(int) {
-    Halfedge *tmp = iter_;
-    iter_ = iter_->next();
-    if (iter_ == halfedge_) {
-        iter_ = nullptr;
-    }
-    return Face::VertexIterator(tmp);
+    auto old = *this;
+    ++(*this);
+    return old;
 }
 
 // ----------
@@ -234,12 +231,9 @@ Face::ConstVertexIterator &Face::ConstVertexIterator::operator++() {
 }
 
 Face::ConstVertexIterator Face::ConstVertexIterator::operator++(int) {
-    Halfedge *tmp = iter_;
-    iter_ = iter_->next();
-    if (iter_ == halfedge_) {
-        iter_ = nullptr;
-    }
-    return Face::ConstVertexIterator(tmp);
+    auto old = *this;
+    ++(*this);
+    return old;
 }
 
 // ----------
@@ -276,12 +270,9 @@ Face::HalfedgeIterator &Face::HalfedgeIterator::operator++() {
 }
 
 Face::HalfedgeIterator Face::HalfedgeIterator::operator++(int) {
-    Halfedge *tmp = iter_;
-    iter_ = iter_->next();
-    if (iter_ == halfedge_) {
-        iter_ = nullptr;
-    }
-    return Face::HalfedgeIterator(tmp);
+    auto old = *this;
+    ++(*this);
+    return old;
 }
 
 // ----------
@@ -318,12 +309,9 @@ Face::ConstHalfedgeIterator &Face::ConstHalfedgeIterator::operator++() {
 }
 
 Face::ConstHalfedgeIterator Face::ConstHalfedgeIterator::operator++(int) {
-    Halfedge *tmp = iter_;
-    iter_ = iter_->next();
-    if (iter_ == halfedge_) {
-        iter_ = nullptr;
-    }
-    return Face::ConstHalfedgeIterator(tmp);
+    auto old = *this;
+    ++(*this);
+    return old;
 }
 
 // ----------
@@ -360,12 +348,9 @@ Face::FaceIterator &Face::FaceIterator::operator++() {
 }
 
 Face::FaceIterator Face::FaceIterator::operator++(int) {
-    Halfedge *tmp = iter_;
-    iter_ = iter_->next();
-    if (iter_ == halfedge_) {
-        iter_ = nullptr;
-    }
-    return Face::FaceIterator(tmp);
+    auto old = *this;
+    ++(*this);
+    return old;
 }
 
 // ----------
@@ -402,12 +387,9 @@ Face::ConstFaceIterator &Face::ConstFaceIterator::operator++() {
 }
 
 Face::ConstFaceIterator Face::ConstFaceIterator::operator++(int) {
-    Halfedge *tmp = iter_;
-    iter_ = iter_->next();
-    if (iter_ == halfedge_) {
-        iter_ = nullptr;
-    }
-    return Face::ConstFaceIterator(tmp);
+    auto old = *this;
+    ++(*this);
+    return old;
 }
 
 }  // namespace tinymesh

@@ -40,7 +40,7 @@ public:
     void load(const std::string &filename);
     void save(const std::string &filename) const;
     void construct(const std::vector<Vec3> &vertices, const std::vector<uint32_t> &indices);
-    Mesh clone();
+    Mesh clone() const;
 
     std::vector<Vec3> getVertices() const;
     std::vector<uint32_t> getVertexIndices() const;
@@ -57,25 +57,37 @@ public:
 
     bool verify() const;
 
-    Vertex *vertex(int index) const {
-        Assertion(index >= 0 && index < (int)vertices_.size(), "Vertex index out of bounds!");
+    const Vertex *vertex(std::size_t index) const {
+        return const_cast<Mesh *>(this)->vertex(index);
+    }
+
+    Vertex *vertex(std::size_t index) {
+        Assertion(index >= 0 && index < vertices_.size(), "Vertex index out of bounds!");
         return vertices_[index].get();
     }
 
-    Halfedge *halfedge(int index) const {
-        Assertion(index >= 0 && index < (int)halfedges_.size(), "Halfedge index out of bounds!");
+    const Halfedge *halfedge(std::size_t index) const {
+        return const_cast<Mesh *>(this)->halfedge(index);
+    }
+
+    Halfedge *halfedge(std::size_t index) {
+        Assertion(index >= 0 && index < halfedges_.size(), "Halfedge index out of bounds!");
         return halfedges_[index].get();
     }
 
-    Face *face(int index) const {
-        Assertion(index >= 0 && index < (int)faces_.size(), "Face index out of bounds!");
+    const Face *face(std::size_t index) const {
+        return const_cast<Mesh *>(this)->face(index);
+    }
+
+    Face *face(std::size_t index) {
+        Assertion(index >= 0 && index < faces_.size(), "Face index out of bounds!");
         return faces_[index].get();
     }
 
-    size_t numVertices() const;
-    size_t numEdges() const;
-    size_t numHalfedges() const;
-    size_t numFaces() const;
+    std::size_t numVertices() const;
+    std::size_t numEdges() const;
+    std::size_t numHalfedges() const;
+    std::size_t numFaces() const;
 
 private:
     // Private methods

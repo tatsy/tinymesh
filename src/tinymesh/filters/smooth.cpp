@@ -108,10 +108,6 @@ void implicitFairing(Mesh &mesh, double epsilon, int iterations) {
     for (int it = 0; it < iterations; it++) {
         // Indexing vertices
         const int n_verts = (int)mesh.numVertices();
-        std::unordered_map<Vertex *, int64_t> v2i;
-        for (int i = 0; i < n_verts; i++) {
-            v2i.insert(std::make_pair(mesh.vertex(i), i));
-        }
 
         // Compute diffusion matrix
         MatrixNx3 X(n_verts, 3);

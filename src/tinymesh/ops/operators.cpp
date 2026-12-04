@@ -10,27 +10,21 @@
 namespace tinymesh {
 
 void getMeshLaplacianAdjacent(const Mesh &mesh, EigenSparseMatrix &L) {
-    const int N = mesh.numVertices();
+    const size_t N = mesh.numVertices();
     std::vector<EigenTriplet> triplets;
-    for (int i = 0; i < N; i++) {
-        Vertex *v = mesh.vertex(i);
-        int valence = 0;
-        for (auto it = v->v_begin(); it != v->v_end(); ++it) {
-            const int j = it->index();
-            triplets.emplace_back(i, j, -1.0);
-            valence++;
-        }
-        triplets.emplace_back(i, i, valence);
+    for (size_t i = 0; i < N; i++) {
+        const Vertex *v = mesh.vertex(i);
+        triplets.emplace_back(i, i, v->degree());
     }
     L.resize(N, N);
     L.setFromTriplets(triplets.begin(), triplets.end());
 }
 
 void getMeshLaplacianCotangent(const Mesh &mesh, EigenSparseMatrix &L) {
-    const int N = mesh.numVertices();
+    const size_t N = mesh.numVertices();
     std::vector<EigenTriplet> triplets;
-    for (int i = 0; i < N; i++) {
-        Vertex *v = mesh.vertex(i);
+    for (size_t i = 0; i < N; i++) {
+        const Vertex *v = mesh.vertex(i);
         double sumWgt = 0.0;
         for (auto it = v->he_begin(); it != v->he_end(); ++it) {
             const int j = it->dst()->index();
@@ -53,11 +47,11 @@ void getMeshLaplacianBelkin08(const Mesh &mesh, EigenSparseMatrix &L) {
     double avgEdgeLength = mesh.getMeanEdgeLength();
 
     // Construct sparse matrix
-    const int N = mesh.numVertices();
+    const size_t N = mesh.numVertices();
     std::vector<EigenTriplet> triplets;
     std::vector<EigenTriplet> areas;
-    for (int i = 0; i < N; i++) {
-        Vertex *v = mesh.vertex(i);
+    for (size_t i = 0; i < N; i++) {
+        const Vertex *v = mesh.vertex(i);
         double sumWgt = 0.0;
         double area = 0.0;
         for (auto it = v->he_begin(); it != v->he_end(); ++it) {

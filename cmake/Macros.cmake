@@ -2,7 +2,7 @@
 # Add source codes in the folder
 # ----------
 function(add_folder SOURCES FOLDER_NAME)
-    file(GLOB LOCAL_FILES
+    file(GLOB LOCAL_FILES CONFIGURE_DEPENDS
          "${FOLDER_NAME}/*.cpp" "${FOLDER_NAME}/*.hpp"
          "${FOLDER_NAME}/*.c" "${FOLDER_NAME}/*.h")
     set(${SOURCES} ${${SOURCES}} ${LOCAL_FILES} PARENT_SCOPE)
