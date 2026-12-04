@@ -95,11 +95,11 @@ void Mesh::construct(const std::vector<Vec3> &vertices, const std::vector<uint32
         }
 
         const Vec3 &pos = vertices[i];
-        const auto [_, inserted] = uniqueVertices.try_emplace(pos, static_cast<uint32_t>(vertices_.size()));
+        const auto [entry, inserted] = uniqueVertices.try_emplace(pos, static_cast<uint32_t>(vertices_.size()));
         if (inserted) {
             vertices_.push_back(std::make_shared<Vertex>(pos));
         }
-        indices_.push_back(uniqueVertices[pos]);
+        indices_.push_back(entry->second);
     }
 
     construct();

@@ -57,31 +57,31 @@ public:
 
     bool verify() const;
 
-    const Vertex *vertex(std::size_t index) const {
-        return const_cast<Mesh *>(this)->vertex(index);
+    const Vertex *vertex(std::size_t i) const {
+        Assertion(i < vertices_.size(), "Vertex index out of bounds!");
+        return vertices_[i].get();
     }
 
-    Vertex *vertex(std::size_t index) {
-        Assertion(index >= 0 && index < vertices_.size(), "Vertex index out of bounds!");
-        return vertices_[index].get();
+    Vertex *vertex(std::size_t i) {
+        return const_cast<Vertex *>(std::as_const(*this).vertex(i));
     }
 
-    const Halfedge *halfedge(std::size_t index) const {
-        return const_cast<Mesh *>(this)->halfedge(index);
+    const Halfedge *halfedge(std::size_t i) const {
+        Assertion(i < halfedges_.size(), "Halfedge index out of bounds!");
+        return halfedges_[i].get();
     }
 
-    Halfedge *halfedge(std::size_t index) {
-        Assertion(index >= 0 && index < halfedges_.size(), "Halfedge index out of bounds!");
-        return halfedges_[index].get();
+    Halfedge *halfedge(std::size_t i) {
+        return const_cast<Halfedge *>(std::as_const(*this).halfedge(i));
     }
 
-    const Face *face(std::size_t index) const {
-        return const_cast<Mesh *>(this)->face(index);
+    const Face *face(std::size_t i) const {
+        Assertion(i < faces_.size(), "Face index out of bounds!");
+        return faces_[i].get();
     }
 
-    Face *face(std::size_t index) {
-        Assertion(index >= 0 && index < faces_.size(), "Face index out of bounds!");
-        return faces_[index].get();
+    Face *face(std::size_t i) {
+        return const_cast<Face *>(std::as_const(*this).face(i));
     }
 
     std::size_t numVertices() const;
