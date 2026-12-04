@@ -132,8 +132,8 @@ PYBIND11_MODULE(_core, m) {
         .def(
             "save", [](const Mesh &mesh, const py::object &filename) { return mesh.save(as_filename(filename)); },
             "Save a mesh to a file", py::arg("filename"))
-        .def("vertex", py::overload_cast<std::size_t>(&Mesh::vertex), py::return_value_policy::reference)
-        .def("face", py::overload_cast<std::size_t>(&Mesh::face), py::return_value_policy::reference)
+        .def("vertex", py::overload_cast<std::size_t>(&Mesh::vertex), py::return_value_policy::reference_internal)
+        .def("face", py::overload_cast<std::size_t>(&Mesh::face), py::return_value_policy::reference_internal)
         .def("get_vertices", &Mesh::getVertices)
         .def("get_vertex_indices", &Mesh::getVertexIndices)
         .def("num_vertices", &Mesh::numVertices)

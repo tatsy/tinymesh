@@ -1,19 +1,38 @@
 # ----------
 # Components
 # ----------
-set(SOURCE_FILES ${SOURCE_FILES} "tinymesh.h")
-add_folder(SOURCE_FILES "core")
-add_folder(SOURCE_FILES "filters")
-add_folder(SOURCE_FILES "ops")
-add_folder(SOURCE_FILES "remesh")
-add_folder(SOURCE_FILES "restore")
-
 if (TINYMESH_BUILD_SHARED)
-  add_library(${TINYMESH_LIBRARY} SHARED ${SOURCE_FILES})
+  add_library(${TINYMESH_LIBRARY} SHARED)
   target_compile_definitions(${TINYMESH_LIBRARY} PUBLIC TINYMESH_SHARED PRIVATE TINYMESH_API_EXPORT)
 else()
-  add_library(${TINYMESH_LIBRARY} STATIC ${SOURCE_FILES})
+  add_library(${TINYMESH_LIBRARY} STATIC)
 endif()
+
+add_library(tinymesh::tinymesh ALIAS ${TINYMESH_LIBRARY})
+
+set(TINYMESH_SOURCES
+  core/bvh.cpp
+  core/completion.cpp
+  core/eigen.cpp
+  core/external.cpp
+  core/face.cpp
+  core/halfedge.cpp
+  core/mesh.cpp
+  core/triangle.cpp
+  core/vertex.cpp
+  filters/denoise.cpp
+  filters/smooth.cpp
+  ops/dcharts.cpp
+  ops/features.cpp
+  ops/metrics.cpp
+  ops/operators.cpp
+  remesh/remesh.cpp
+  remesh/simplify.cpp
+  restore/completion.cpp
+)
+
+target_sources(${TINYMESH_LIBRARY} PRIVATE ${TINYMESH_SOURCES})
+source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" FILES ${TINYMESH_SOURCES})
 
 target_compile_features(${TINYMESH_LIBRARY} PUBLIC cxx_std_20)
 set_target_properties(${TINYMESH_LIBRARY} PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -32,11 +51,11 @@ endif()
 
 if(MSVC)
   target_compile_options(${TINYMESH_LIBRARY} PRIVATE /MP /wd4251 /wd4819)
+  set_property(SOURCE core/external.cpp APPEND PROPERTY COMPILE_OPTIONS /w)
 else()
   target_compile_options(${TINYMESH_LIBRARY} PRIVATE -Wall)
+  set_property(SOURCE core/external.cpp APPEND PROPERTY COMPILE_OPTIONS -w)
 endif()
-
-source_group("Source Files" FILES ${SOURCE_FILES})
 
 target_include_directories(${TINYMESH_LIBRARY}
   PUBLIC
@@ -56,17 +75,3 @@ target_link_libraries(${TINYMESH_LIBRARY}
 if(OpenMP_CXX_FOUND)
   target_link_libraries(${TINYMESH_LIBRARY} PUBLIC OpenMP::OpenMP_CXX)
 endif()
-
-# Disable warning for external files
-set(WARNING_DISABLED_CXX_FLAGS)
-if(MSVC)
-  set(WARNING_DISABLED_CXX_FLAGS "${CMAKE_CXX_FLAGS} /w")
-else()
-  set(WARNING_DISABLED_CXX_FLAGS "${CMAKE_CXX_FLAGS} -w")
-endif()
-
-set_source_files_properties(
-  ${CMAKE_CURRENT_LIST_DIR}/core/external.cpp
-  PROPERTIES
-  COMPILE_FLAGS ${WARNING_DISABLED_CXX_FLAGS}
-)

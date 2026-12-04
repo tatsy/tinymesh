@@ -94,6 +94,19 @@ static std::vector<std::string> filenames = {
 
 INSTANTIATE_TEST_SUITE_P(, MeshOpsTest, ::testing::ValuesIn(filenames));
 
+TEST(MeshLaplacianTest, AdjacentOnTriangle) {
+    const Mesh mesh({ Vec3(0.0, 0.0, 0.0), Vec3(1.0, 0.0, 0.0), Vec3(0.0, 1.0, 0.0) }, { 0, 1, 2 });
+
+    const EigenMatrix L = getMeshLaplacian(mesh, MeshLaplace::Adjacent);
+    ASSERT_EQ(L.rows(), 3);
+    ASSERT_EQ(L.cols(), 3);
+
+    EigenMatrix3 expected;
+    expected << 2.0, -1.0, -1.0, -1.0, 2.0, -1.0, -1.0, -1.0, 2.0;
+
+    EXPECT_TRUE(L.isApprox(expected, 1e-12)) << L;
+}
+
 TEST(DChartsTest, FittingThresholdControlsGrowthAcrossRightAngle) {
     Mesh mesh({ Vec3(0., 0., 0.), Vec3(1., 0., 0.), Vec3(0., 1., 0.), Vec3(0., 0., 1.) }, { 0, 1, 2, 1, 0, 3 });
 

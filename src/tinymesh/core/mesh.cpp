@@ -2,6 +2,8 @@
 
 #include <cstring>
 #include <iostream>
+#include <algorithm>
+#include <stdexcept>
 #include <fstream>
 #include <set>
 #include <map>
@@ -266,7 +268,7 @@ void Mesh::construct() {
         }
 
         // Traverse face vertices
-        auto face = new Face();
+        auto face = std::make_shared<Face>();
         std::array<Halfedge *, N_GON> faceHalfedges;
         for (int j = 0; j < N_GON; j++) {
             // Count up #faces around each vertex
@@ -280,13 +282,12 @@ void Mesh::construct() {
                 Error("An edge with vertices #{} and #{} is duplicated\n", a, b);
             }
 
-            auto he = new Halfedge();
-            addHalfedge(he);
+            Halfedge *he = addHalfedge(std::make_shared<Halfedge>());
             pairToHalfedge[ab] = he;
 
             vertices_[a]->halfedge_ = he;
             he->src_ = vertices_[a].get();
-            he->face_ = face;
+            he->face_ = face.get();
             face->halfedge_ = he;
 
             faceHalfedges[j] = he;
@@ -364,15 +365,13 @@ void Mesh::construct() {
         Halfedge *const he = halfedges_[i].get();
         Assertion(he != nullptr, "Null halfedge detected!");
         if (he->rev_ == nullptr) {
-            auto face = new Face();
+            Face *face = addFace(std::make_shared<Face>());
             face->isHole_ = true;
-            addFace(face);
 
             std::vector<Halfedge *> boundaryHalfedges;
             Halfedge *it = he;
             do {
-                auto rev = new Halfedge();
-                addHalfedge(rev);
+                Halfedge *rev = addHalfedge(std::make_shared<Halfedge>());
                 boundaryHalfedges.push_back(rev);
 
                 it->rev_ = rev;
@@ -666,12 +665,12 @@ bool Mesh::splitHE(Halfedge *he) {
     }
 
     // Prepare halfedge / face
-    auto he_new = new Halfedge();
-    auto he01 = new Halfedge();
-    auto he02 = new Halfedge();
-    auto rev_new = new Halfedge();
-    auto he11 = new Halfedge();
-    auto he12 = new Halfedge();
+    auto he_new = std::make_shared<Halfedge>();
+    auto he01 = std::make_shared<Halfedge>();
+    auto he02 = std::make_shared<Halfedge>();
+    auto rev_new = std::make_shared<Halfedge>();
+    auto he11 = std::make_shared<Halfedge>();
+    auto he12 = std::make_shared<Halfedge>();
 
     auto he0 = he->next_;
     auto he1 = he0->next_;
@@ -681,77 +680,96 @@ bool Mesh::splitHE(Halfedge *he) {
     auto f0 = he->face();
     auto f1 = rev->face();
 
-    auto f0_new = new Face();
-    auto f1_new = new Face();
+    auto f0_new = std::make_shared<Face>();
+    auto f1_new = std::make_shared<Face>();
 
     auto v2 = he1->src_;
     auto v3 = he3->src_;
 
     // Prepare new vertex
     const Vec3 newPos = 0.5 * (he->src()->pos() + he->dst()->pos());
-    auto v_new = new Vertex(newPos);
+    auto v_new = std::make_shared<Vertex>(newPos);
+
+    // Check memory reservation
+    const auto reserveForAppend = [](auto &elements, std::size_t count) {
+        const auto limit = elements.max_size();
+        if (count > limit - elements.size()) {
+            throw std::length_error("Mesh element capacity exceeded!");
+        }
+
+        const auto required = elements.size() + count;
+        const auto capacity = elements.capacity();
+        if (required > capacity) {
+            const auto growth = std::min(capacity, limit - capacity);
+            elements.reserve(std::max(required, capacity + growth));
+        }
+    };
+
+    reserveForAppend(vertices_, 1);
+    reserveForAppend(faces_, 2);
+    reserveForAppend(halfedges_, 6);
 
     // Update next half-edges
     he->next_ = he0;
-    he0->next_ = he01;
+    he0->next_ = he01.get();
     he01->next_ = he;
 
-    he_new->next_ = he02;
+    he_new->next_ = he02.get();
     he02->next_ = he1;
-    he1->next_ = he_new;
+    he1->next_ = he_new.get();
 
-    rev->next_ = he11;
+    rev->next_ = he11.get();
     he11->next_ = he3;
     he3->next_ = rev;
 
     rev_new->next_ = he2;
-    he2->next_ = he12;
-    he12->next_ = rev_new;
+    he2->next_ = he12.get();
+    he12->next_ = rev_new.get();
 
     // Update rev half-edges
     he->rev_ = rev;
     rev->rev_ = he;
 
-    he_new->rev_ = rev_new;
-    rev_new->rev_ = he_new;
+    he_new->rev_ = rev_new.get();
+    rev_new->rev_ = he_new.get();
 
-    he01->rev_ = he02;
-    he02->rev_ = he01;
+    he01->rev_ = he02.get();
+    he02->rev_ = he01.get();
 
-    he11->rev_ = he12;
-    he12->rev_ = he11;
+    he11->rev_ = he12.get();
+    he12->rev_ = he11.get();
 
     // Update faces
     he->face_ = f0;
     he0->face_ = f0;
     he01->face_ = f0;
 
-    he_new->face_ = f0_new;
-    he02->face_ = f0_new;
-    he1->face_ = f0_new;
+    he_new->face_ = f0_new.get();
+    he02->face_ = f0_new.get();
+    he1->face_ = f0_new.get();
 
     rev->face_ = f1;
     he3->face_ = f1;
     he11->face_ = f1;
 
-    rev_new->face_ = f1_new;
-    he12->face_ = f1_new;
-    he2->face_ = f1_new;
+    rev_new->face_ = f1_new.get();
+    he12->face_ = f1_new.get();
+    he2->face_ = f1_new.get();
 
     // Update halfedge origins
-    he->src_ = v_new;
+    he->src_ = v_new.get();
     he0->src_ = v1;
     he01->src_ = v2;
 
     he_new->src_ = v0;
-    he02->src_ = v_new;
+    he02->src_ = v_new.get();
     he1->src_ = v2;
 
     rev->src_ = v1;
-    he11->src_ = v_new;
+    he11->src_ = v_new.get();
     he3->src_ = v3;
 
-    rev_new->src_ = v_new;
+    rev_new->src_ = v_new.get();
     he2->src_ = v0;
     he12->src_ = v3;
 
@@ -762,9 +780,9 @@ bool Mesh::splitHE(Halfedge *he) {
 
     // Update face halfedges
     f0->halfedge_ = he;
-    f0_new->halfedge_ = he_new;
+    f0_new->halfedge_ = he_new.get();
     f1->halfedge_ = rev;
-    f1_new->halfedge_ = rev_new;
+    f1_new->halfedge_ = rev_new.get();
 
     // Add new components to the list
     addFace(f0_new);
@@ -1102,19 +1120,25 @@ bool Mesh::verifyVertex(Vertex *v) const {
     return success;
 }
 
-void Mesh::addVertex(Vertex *v) {
-    v->index_ = static_cast<int>(vertices_.size());
-    vertices_.emplace_back(v);
+Vertex *Mesh::addVertex(std::shared_ptr<Vertex> v) {
+    vertices_.push_back(std::move(v));
+    Vertex *added = vertices_.back().get();
+    added->index_ = static_cast<int>(vertices_.size() - 1);
+    return added;
 }
 
-void Mesh::addHalfedge(Halfedge *he) {
-    he->index_ = static_cast<int>(halfedges_.size());
+Halfedge *Mesh::addHalfedge(std::shared_ptr<Halfedge> he) {
     halfedges_.emplace_back(he);
+    Halfedge *added = halfedges_.back().get();
+    added->index_ = static_cast<int>(halfedges_.size() - 1);
+    return added;
 }
 
-void Mesh::addFace(Face *f) {
-    f->index_ = static_cast<int>(faces_.size());
+Face *Mesh::addFace(std::shared_ptr<Face> f) {
     faces_.emplace_back(f);
+    Face *added = faces_.back().get();
+    added->index_ = static_cast<int>(faces_.size() - 1);
+    return added;
 }
 
 void Mesh::removeVertex(Vertex *v) {

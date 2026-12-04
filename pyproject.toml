@@ -33,6 +33,7 @@ input = "python/tinymesh/__init__.py"
 
 [tool.scikit-build.cmake.define]
 TINYMESH_BUILD_PYTHON = true
+TINYMESH_BUILD_SHARED = false
 TINYMESH_BUILD_TESTS = false
 TINYMESH_BUILD_EXAMPLES = false
 

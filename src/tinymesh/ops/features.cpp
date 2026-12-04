@@ -687,7 +687,7 @@ std::tuple<EigenMatrix, EigenVector> getFeatureLineFieldWithFlags(const Mesh &me
             const int row = uniqueNonRV[i];
             double sumWgt = 0.0;
             for (auto it = v->he_begin(); it != v->he_end(); ++it) {
-                Vertex *u = it->dst();
+                const Vertex *u = it->dst();
                 const double weight = it->cotWeight();
                 if (ridgeValleyFlags(u->index()) != 0.0) {
                     // ridge-valley vertex

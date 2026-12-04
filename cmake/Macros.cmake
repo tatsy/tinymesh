@@ -1,16 +1,4 @@
 # ----------
-# Add source codes in the folder
-# ----------
-function(add_folder SOURCES FOLDER_NAME)
-    file(GLOB LOCAL_FILES CONFIGURE_DEPENDS
-         "${FOLDER_NAME}/*.cpp" "${FOLDER_NAME}/*.hpp"
-         "${FOLDER_NAME}/*.c" "${FOLDER_NAME}/*.h")
-    set(${SOURCES} ${${SOURCES}} ${LOCAL_FILES} PARENT_SCOPE)
-
-    source_group(${FOLDER_NAME} FILES ${LOCAL_FILES})
-endfunction()
-
-# ----------
 # Add example program
 # ----------
 function(ADD_EXAMPLE)
@@ -23,7 +11,7 @@ function(ADD_EXAMPLE)
     set(EXP_EXE_NAME "example_${ADD_EXAMPLE_NAME}")
     add_executable(${EXP_EXE_NAME} ${ADD_EXAMPLE_SOURCES})
 
-    target_link_libraries(${EXP_EXE_NAME} PRIVATE ${TINYMESH_LIBRARY})
+    target_link_libraries(${EXP_EXE_NAME} PRIVATE tinymesh::tinymesh)
 
     set_target_properties(${EXP_EXE_NAME} PROPERTIES FOLDER "Examples")
     set_target_properties(${EXP_EXE_NAME} PROPERTIES DEBUG_POSTFIX ${CMAKE_DEBUG_POSTFIX})
@@ -48,7 +36,7 @@ function(ADD_UNIT_TEST)
 
     target_sources(${ADD_UNIT_TEST_NAME} PRIVATE ${ADD_UNIT_TEST_SOURCES})
     target_include_directories(${ADD_UNIT_TEST_NAME} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
-    target_link_libraries(${ADD_UNIT_TEST_NAME} PRIVATE ${TINYMESH_LIBRARY} GTest::gtest_main)
+    target_link_libraries(${ADD_UNIT_TEST_NAME} PRIVATE tinymesh::tinymesh GTest::gtest_main)
 
     set_target_properties(${ADD_UNIT_TEST_NAME} PROPERTIES FOLDER "Tests")
     set_target_properties(${ADD_UNIT_TEST_NAME} PROPERTIES DEBUG_POSTFIX "${CMAKE_DEBUG_POSTFIX}")

@@ -98,9 +98,9 @@ private:
 
     void construct();
 
-    void addVertex(Vertex *v);
-    void addHalfedge(Halfedge *he);
-    void addFace(Face *f);
+    Vertex *addVertex(std::shared_ptr<Vertex> v);
+    Halfedge *addHalfedge(std::shared_ptr<Halfedge> he);
+    Face *addFace(std::shared_ptr<Face> f);
     void removeVertex(Vertex *v);
     void removeHalfedge(Halfedge *he);
     void removeFace(Face *f);
@@ -119,7 +119,6 @@ private:
 
     // Private parameters
     std::vector<std::shared_ptr<Vertex>> vertices_;
-    //std::vector<std::shared_ptr<Edge>> edges_;
     std::vector<std::shared_ptr<Halfedge>> halfedges_;
     std::vector<std::shared_ptr<Face>> faces_;
     std::vector<uint32_t> indices_;

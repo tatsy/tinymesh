@@ -160,6 +160,28 @@
       "configuration": "Release"
     },
     {
+      "name": "build-linux",
+      "hidden": true,
+      "inherits": "build-base",
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    },
+    {
+      "name": "linux-debug",
+      "inherits": "build-linux",
+      "configurePreset": "linux-debug",
+      "configuration": "Debug"
+    },
+    {
+      "name": "linux-release",
+      "inherits": "build-linux",
+      "configurePreset": "linux-release",
+      "configuration": "Release"
+    },
+    {
       "name": "build-windows",
       "hidden": true,
       "inherits": "build-base",
@@ -170,25 +192,25 @@
       }
     },
     {
-      "name": "Debug",
+      "name": "windows-debug",
       "inherits": "build-windows",
       "configurePreset": "msvc2026",
       "configuration": "Debug"
     },
     {
-      "name": "Release",
+      "name": "windows-release",
       "inherits": "build-windows",
       "configurePreset": "msvc2026",
       "configuration": "Release"
     },
     {
-      "name": "RelWithDebInfo",
+      "name": "windows-relwithdebinfo",
       "inherits": "build-windows",
       "configurePreset": "msvc2026",
       "configuration": "RelWithDebInfo"
     },
     {
-      "name": "MinSizeRel",
+      "name": "windows-minsizerel",
       "inherits": "build-windows",
       "configurePreset": "msvc2026",
       "configuration": "MinSizeRel"

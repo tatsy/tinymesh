@@ -95,7 +95,7 @@ void holeFillAdvancingFront(Mesh &mesh, Face *face) {
 
 void holeFillContextCoherent(Mesh &mesh, int maxiters) {
     bool hasHole = false;
-    for (int i = 0; i < (int)mesh.numFaces(); i++) {
+    for (size_t i = 0; i < mesh.numFaces(); i++) {
         if (mesh.face(i)->isHole()) {
             hasHole = true;
             break;
@@ -113,7 +113,7 @@ void holeFillContextCoherent(Mesh &mesh, int maxiters) {
 
     // 1. initial hole filling (with advancing front)
     std::vector<Face *> holeFaces;
-    for (int i = 0; i < mesh.numFaces(); i++) {
+    for (size_t i = 0; i < mesh.numFaces(); i++) {
         Face *f = mesh.face(i);
         if (f->isHole()) {
             holeFillAdvancingFront(mesh, f);
@@ -250,16 +250,16 @@ void holeFillContextCoherent(Mesh &mesh, int maxiters) {
                 tgtIds.push_back(i);
             }
         }
-        const int nSrc = (int)srcIds.size();
-        const int nTgt = (int)tgtIds.size();
+        const size_t nSrc = srcIds.size();
+        const size_t nTgt = tgtIds.size();
 
         // Inverse table to source/target IDs
-        std::unordered_map<int, int> src2glbIds;
-        for (int i = 0; i < nSrc; i++) {
+        std::unordered_map<size_t, size_t> src2glbIds;
+        for (size_t i = 0; i < nSrc; i++) {
             src2glbIds[srcIds[i]] = i;
         }
-        std::unordered_map<int, int> tgt2glbIds;
-        for (int i = 0; i < nTgt; i++) {
+        std::unordered_map<size_t, size_t> tgt2glbIds;
+        for (size_t i = 0; i < nTgt; i++) {
             tgt2glbIds[tgtIds[i]] = i;
         }
 
@@ -279,7 +279,7 @@ void holeFillContextCoherent(Mesh &mesh, int maxiters) {
         }
 
         std::unordered_map<int, std::vector<int>> tgtPatchAssign;
-        for (int i = 0; i < nTgt; i++) {
+        for (size_t i = 0; i < nTgt; i++) {
             for (int k : patchVertSets[tgtIds[i]]) {
                 if (tgtPatchAssign.count(k) == 0) {
                     tgtPatchAssign[k] = std::vector<int>();
@@ -468,7 +468,7 @@ void holeFillContextCoherent(Mesh &mesh, int maxiters) {
 
             double sumWgt = 0.0;
             for (auto it = v->he_begin(); it != v->he_end(); ++it) {
-                Vertex *u = it->dst();
+                const Vertex *u = it->dst();
                 const double weight = it->cotWeight();
                 if (u->isLocked()) {
                     // source

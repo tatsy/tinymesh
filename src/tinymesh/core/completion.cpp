@@ -33,30 +33,27 @@ Face *Mesh::addNewTriangle(const std::vector<Vertex *> &boundary, const std::tup
     if (pair2he.count(E(i0, i1)) != 0) {
         new_he0 = pair2he[E(i0, i1)];
     } else {
-        new_he0 = new Halfedge();
-        pair2he.insert(std::make_pair(E(i0, i1), new_he0));
-        he2pair.insert(std::make_pair(new_he0, E(i0, i1)));
-        addHalfedge(new_he0);
+        new_he0 = addHalfedge(std::make_shared<Halfedge>());
+        pair2he.emplace(E(i0, i1), new_he0);
+        he2pair.emplace(new_he0, E(i0, i1));
     }
 
     Halfedge *new_he1 = nullptr;
     if (pair2he.count(E(i1, i2)) != 0) {
         new_he1 = pair2he[E(i1, i2)];
     } else {
-        new_he1 = new Halfedge();
-        pair2he.insert(std::make_pair(E(i1, i2), new_he1));
-        he2pair.insert(std::make_pair(new_he1, E(i1, i2)));
-        addHalfedge(new_he1);
+        new_he1 = addHalfedge(std::make_shared<Halfedge>());
+        pair2he.emplace(E(i1, i2), new_he1);
+        he2pair.emplace(new_he1, E(i1, i2));
     }
 
     Halfedge *new_he2 = nullptr;
     if (pair2he.count(E(i2, i0)) != 0) {
         new_he2 = pair2he[E(i2, i0)];
     } else {
-        new_he2 = new Halfedge();
-        pair2he.insert(std::make_pair(E(i2, i0), new_he2));
-        he2pair.insert(std::make_pair(new_he2, E(i2, i0)));
-        addHalfedge(new_he2);
+        new_he2 = addHalfedge(std::make_shared<Halfedge>());
+        pair2he.emplace(E(i2, i0), new_he2);
+        he2pair.emplace(new_he2, E(i2, i0));
     }
 
     new_he0->src_ = boundary[i0];
@@ -71,8 +68,7 @@ Face *Mesh::addNewTriangle(const std::vector<Vertex *> &boundary, const std::tup
     new_he1->isBoundary_ = false;
     new_he2->isBoundary_ = false;
 
-    auto new_face = new Face();
-    addFace(new_face);
+    auto new_face = addFace(std::make_shared<Face>());
 
     new_he0->face_ = new_face;
     new_he1->face_ = new_face;
@@ -96,8 +92,8 @@ void Mesh::holeFillMinDihedral_(Face *face, double dihedralBound) {
     int count = 0;
     for (auto it = face->he_begin(); it != face->he_end(); ++it) {
         const int next = (count + 1) % n_verts;
-        pair2he.insert(std::make_pair(E(count, next), it.ptr()));
-        he2pair.insert(std::make_pair(it.ptr(), E(count, next)));
+        pair2he.emplace(E(count, next), it.ptr());
+        he2pair.emplace(it.ptr(), E(count, next));
         count++;
     }
 
@@ -372,8 +368,7 @@ void Mesh::holeFillAdvancingFront_(Face *face) {
             const int prev = (minIndex - 1 + N) % N;
             const int next = (minIndex + 1) % N;
 
-            Halfedge *new_he = new Halfedge;
-            addHalfedge(new_he);
+            Halfedge *new_he = addHalfedge(std::make_shared<Halfedge>());
 
             new_he->src_ = face_vs[prev];
             new_he->isBoundary_ = true;
@@ -402,13 +397,10 @@ void Mesh::holeFillAdvancingFront_(Face *face) {
             const double len = (length(e1) + length(e2)) * 0.5;
             const Vec3 pnew = p1 + normalize(e1 + e2) * len;
 
-            Vertex *new_vert = new Vertex(pnew);
-            addVertex(new_vert);
+            Vertex *new_vert = addVertex(std::make_shared<Vertex>(pnew));
 
-            Halfedge *new_he1 = new Halfedge;
-            Halfedge *new_he2 = new Halfedge;
-            addHalfedge(new_he1);
-            addHalfedge(new_he2);
+            Halfedge *new_he1 = addHalfedge(std::make_shared<Halfedge>());
+            Halfedge *new_he2 = addHalfedge(std::make_shared<Halfedge>());
 
             new_vert->halfedge_ = new_he2;
 
@@ -456,17 +448,12 @@ void Mesh::holeFillAdvancingFront_(Face *face) {
             const Vec3 pnew1 = p1 + normalize(e1 * 2.0 + e2) * len1;
             const Vec3 pnew2 = p1 + normalize(e1 + e2 * 2.0) * len2;
 
-            Vertex *new_vert1 = new Vertex(pnew1);
-            Vertex *new_vert2 = new Vertex(pnew2);
-            addVertex(new_vert1);
-            addVertex(new_vert2);
+            Vertex *new_vert1 = addVertex(std::make_shared<Vertex>(pnew1));
+            Vertex *new_vert2 = addVertex(std::make_shared<Vertex>(pnew2));
 
-            Halfedge *new_he1 = new Halfedge;
-            Halfedge *new_he2 = new Halfedge;
-            Halfedge *new_he3 = new Halfedge;
-            addHalfedge(new_he1);
-            addHalfedge(new_he2);
-            addHalfedge(new_he3);
+            Halfedge *new_he1 = addHalfedge(std::make_shared<Halfedge>());
+            Halfedge *new_he2 = addHalfedge(std::make_shared<Halfedge>());
+            Halfedge *new_he3 = addHalfedge(std::make_shared<Halfedge>());
 
             new_vert1->halfedge_ = new_he2;
             new_vert2->halfedge_ = new_he3;

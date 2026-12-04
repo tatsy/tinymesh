@@ -14,7 +14,12 @@ void getMeshLaplacianAdjacent(const Mesh &mesh, EigenSparseMatrix &L) {
     std::vector<EigenTriplet> triplets;
     for (size_t i = 0; i < N; i++) {
         const Vertex *v = mesh.vertex(i);
-        triplets.emplace_back(i, i, v->degree());
+        int degree = 0;
+        for (auto it = v->v_begin(); it != v->v_end(); ++it) {
+            triplets.emplace_back(i, it->index(), -1.0);
+            degree++;
+        }
+        triplets.emplace_back(i, i, degree);
     }
     L.resize(N, N);
     L.setFromTriplets(triplets.begin(), triplets.end());
@@ -56,7 +61,7 @@ void getMeshLaplacianBelkin08(const Mesh &mesh, EigenSparseMatrix &L) {
         double area = 0.0;
         for (auto it = v->he_begin(); it != v->he_end(); ++it) {
             // Gaussian weight
-            Vertex *u = it->dst();
+            const Vertex *u = it->dst();
             const double h = avgEdgeLength;
             const double norm = length(v->pos() - u->pos());
             const double weight = std::exp(-norm * norm / (4 * h)) / (kFourPi * h);
@@ -64,7 +69,7 @@ void getMeshLaplacianBelkin08(const Mesh &mesh, EigenSparseMatrix &L) {
             triplets.emplace_back(i, j, -weight);
             sumWgt += weight;
             // Area
-            Vertex *w = it->next()->dst();
+            const Vertex *w = it->next()->dst();
             area += length(cross(u->pos() - v->pos(), w->pos() - v->pos())) / 6.0;
         }
         triplets.emplace_back(i, i, sumWgt);

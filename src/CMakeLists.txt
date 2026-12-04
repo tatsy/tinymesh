@@ -4,7 +4,7 @@ if(TINYMESH_BUILD_PYTHON)
   pybind11_add_module(tinymesh_python MODULE pybind11.cpp)
 
   target_link_libraries(tinymesh_python
-    PRIVATE ${TINYMESH_LIBRARY}
+    PRIVATE tinymesh::tinymesh
   )
 
   set_target_properties(tinymesh_python PROPERTIES

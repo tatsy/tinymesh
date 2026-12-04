@@ -6,6 +6,7 @@
 #define TINYMESH_HALFEDGE_H
 
 #include <memory>
+#include <utility>
 
 #include "core/api.h"
 
@@ -26,16 +27,28 @@ public:
     double length() const;
     double cotWeight() const;
 
-    Vertex *src() const {
+    Vertex *src() {
         return src_;
     }
-    Vertex *dst() const {
+    const Vertex *src() const {
+        return src_;
+    }
+    Vertex *dst() {
         return next_->src_;
     }
-    Halfedge *next() const {
+    const Vertex *dst() const {
+        return next_->src_;
+    }
+    Halfedge *next() {
         return next_;
     }
-    Halfedge *prev() const {
+    const Halfedge *next() const {
+        return next_;
+    }
+    Halfedge *prev() {
+        return const_cast<Halfedge *>(std::as_const(*this).prev());
+    }
+    const Halfedge *prev() const {
         Halfedge *iter = next_;
         while (iter->next_ != this) {
             iter = iter->next_;
@@ -43,10 +56,16 @@ public:
         return iter;
     }
 
-    Halfedge *rev() const {
+    Halfedge *rev() {
         return rev_;
     }
-    Face *face() const {
+    const Halfedge *rev() const {
+        return rev_;
+    }
+    Face *face() {
+        return face_;
+    }
+    const Face *face() const {
         return face_;
     }
     int index() const {
